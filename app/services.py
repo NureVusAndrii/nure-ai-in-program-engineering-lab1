@@ -3,8 +3,11 @@
 from datetime import datetime, timezone
 
 from app import database
-from app.errors import IssueNotFound
-from app.schemas import IssueCreate
+from app.errors import InvalidTransition, IssueClosed, IssueNotFound
+from app.schemas import IssueCreate, IssueUpdate, StatusUpdate
+
+# Дозволені переходи (§7 T-02, T-03, T-06); no-op — окрема гілка; решта — 409.
+_ALLOWED_TRANSITIONS = {("OPEN", "IN_PROGRESS"), ("OPEN", "CLOSED"), ("IN_PROGRESS", "CLOSED")}
 
 
 def _now() -> str:
@@ -60,3 +63,61 @@ class IssueService:
         finally:
             conn.close()
         return [dict(r) for r in rows]
+
+    def update_issue(self, issue_id: int, data: IssueUpdate) -> dict:
+        """PATCH /issues/{id}: змінює лише передані поля (§8 P-01–P-09).
+
+        BEGIN IMMEDIATE re-читає статус перед записом — атомарність §8.
+        """
+        changes = data.changes()
+        conn = self._conn()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT * FROM issues WHERE id = ?", (issue_id,)).fetchone()
+            if row is None:
+                raise IssueNotFound(issue_id)
+            if row["status"] == "CLOSED":
+                raise IssueClosed(issue_id)
+            setters = ", ".join(f"{col} = ?" for col in changes)
+            conn.execute(
+                f"UPDATE issues SET {setters} WHERE id = ?",
+                [*changes.values(), issue_id],
+            )
+            result = self._get(conn, issue_id)
+            conn.execute("COMMIT")
+            return result
+        except Exception:
+            try:
+                conn.execute("ROLLBACK")
+            except Exception:
+                pass
+            raise
+        finally:
+            conn.close()
+
+    def update_status(self, issue_id: int, data: StatusUpdate) -> dict:
+        """PATCH /issues/{id}/status: переходи за матрицею §7 T-01…T-09."""
+        conn = self._conn()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT * FROM issues WHERE id = ?", (issue_id,)).fetchone()
+            if row is None:
+                raise IssueNotFound(issue_id)
+            current, requested = row["status"], data.status
+            if current == requested:  # T-01, T-05, T-09: повтор — успіх без змін
+                conn.execute("COMMIT")
+                return dict(row)
+            if (current, requested) not in _ALLOWED_TRANSITIONS:
+                raise InvalidTransition(current, requested)
+            conn.execute("UPDATE issues SET status = ? WHERE id = ?", (requested, issue_id))
+            result = self._get(conn, issue_id)
+            conn.execute("COMMIT")
+            return result
+        except Exception:
+            try:
+                conn.execute("ROLLBACK")
+            except Exception:
+                pass
+            raise
+        finally:
+            conn.close()

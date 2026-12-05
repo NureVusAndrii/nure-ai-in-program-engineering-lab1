@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Request
 
-from app.schemas import IssueCreate
+from app.schemas import IssueCreate, IssueUpdate, StatusUpdate
 from app.services import IssueService
 
 router = APIRouter()
@@ -41,3 +41,13 @@ def list_issues(request: Request):
 @router.get("/issues/{id}")
 def get_issue(issue_id: IssueId, request: Request):
     return _svc(request).get_issue(issue_id)
+
+
+@router.patch("/issues/{id}")
+def update_issue(issue_id: IssueId, body: IssueUpdate, request: Request):
+    return _svc(request).update_issue(issue_id, body)
+
+
+@router.patch("/issues/{id}/status")
+def update_status(issue_id: IssueId, body: StatusUpdate, request: Request):
+    return _svc(request).update_status(issue_id, body)

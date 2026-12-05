@@ -100,3 +100,163 @@ def test_create_null_not_allowed(client, field):
     r = client.post("/issues", json={"title": "abc", field: None})
     assert r.status_code == 422
     assert r.json()["error"]["details"] == [{"field": field, "reason": "null_not_allowed"}]
+
+
+# --- Зріз B: зміни й стани (T07–T10, T14) ---
+
+
+def test_t07_patch_changes_single_field(client, make_issue):
+    """AC-04-01: змінюється лише передане поле, решта без змін."""
+    issue = make_issue(priority="medium")
+    r = client.patch(f"/issues/{issue['id']}", json={"priority": "high"})
+    assert r.status_code == 200
+    upd = r.json()
+    assert upd["priority"] == "high"
+    assert upd["title"] == issue["title"]
+    assert upd["status"] == "OPEN"
+    assert upd["assignee_id"] is None
+
+
+def test_t07_patch_empty_body_422(client, make_issue):
+    """AC-04-03: порожнє тіло → 422 empty_update."""
+    issue = make_issue()
+    r = client.patch(f"/issues/{issue['id']}", json={})
+    assert r.status_code == 422
+    assert {"field": "body", "reason": "empty_update"} in r.json()["error"]["details"]
+
+
+def test_t07_patch_status_field_unknown(client, make_issue):
+    """AC-04-04: status у тілі PATCH → 422 unknown_field; статус не змінився."""
+    issue = make_issue()
+    r = client.patch(f"/issues/{issue['id']}", json={"status": "CLOSED"})
+    assert r.status_code == 422
+    assert {"field": "status", "reason": "unknown_field"} in r.json()["error"]["details"]
+    assert client.get(f"/issues/{issue['id']}").json()["status"] == "OPEN"
+
+
+def test_t07_patch_null_title_not_allowed(client, make_issue):
+    """AC-04-05: явний null для title → 422 null_not_allowed."""
+    issue = make_issue()
+    r = client.patch(f"/issues/{issue['id']}", json={"title": None})
+    assert r.status_code == 422
+    assert {"field": "title", "reason": "null_not_allowed"} in r.json()["error"]["details"]
+
+
+def test_t07_patch_not_found_404(client):
+    """AC-04-07: заявки немає → 404."""
+    r = client.patch("/issues/999", json={"priority": "high"})
+    assert r.status_code == 404
+    assert r.json()["error"]["code"] == "ISSUE_NOT_FOUND"
+
+
+def test_t08_patch_atomic(client, make_issue):
+    """AC-04-02: змішані валідні й невалідні поля → 422; жодну зміну не збережено."""
+    issue = make_issue(priority="medium")
+    r = client.patch(f"/issues/{issue['id']}", json={"priority": "high", "title": "ab"})
+    assert r.status_code == 422
+    assert {"field": "title", "reason": "length_out_of_range"} in r.json()["error"]["details"]
+    assert client.get(f"/issues/{issue['id']}").json()["priority"] == "medium"
+
+
+def test_t09_allowed_transitions(client, make_issue):
+    """AC-05-01, 05-03: T-02 OPEN→IN_PROGRESS, T-06 IN_PROGRESS→CLOSED."""
+    issue = make_issue()
+    r = client.patch(f"/issues/{issue['id']}/status", json={"status": "IN_PROGRESS"})
+    assert r.status_code == 200
+    assert r.json()["status"] == "IN_PROGRESS"
+    r = client.patch(f"/issues/{issue['id']}/status", json={"status": "CLOSED"})
+    assert r.status_code == 200
+    assert r.json()["status"] == "CLOSED"
+
+
+def test_t09_open_to_closed_direct(client, make_issue):
+    """AC-05-02: T-03 OPEN→CLOSED без проміжного кроку."""
+    issue = make_issue()
+    r = client.patch(f"/issues/{issue['id']}/status", json={"status": "CLOSED"})
+    assert r.status_code == 200
+    assert r.json()["status"] == "CLOSED"
+
+
+def test_t09_forbidden_transitions(client, make_issue):
+    """AC-05-04, 05-05: T-04 IN_PROGRESS→OPEN і T-07 CLOSED→OPEN → 409."""
+    issue = make_issue()
+    client.patch(f"/issues/{issue['id']}/status", json={"status": "IN_PROGRESS"})
+    # T-04: IN_PROGRESS → OPEN
+    r = client.patch(f"/issues/{issue['id']}/status", json={"status": "OPEN"})
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "INVALID_STATUS_TRANSITION"
+    assert client.get(f"/issues/{issue['id']}").json()["status"] == "IN_PROGRESS"
+    # T-07: CLOSED → OPEN
+    client.patch(f"/issues/{issue['id']}/status", json={"status": "CLOSED"})
+    r = client.patch(f"/issues/{issue['id']}/status", json={"status": "OPEN"})
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "INVALID_STATUS_TRANSITION"
+    # T-08: CLOSED → IN_PROGRESS
+    r = client.patch(f"/issues/{issue['id']}/status", json={"status": "IN_PROGRESS"})
+    assert r.status_code == 409
+
+
+def test_t09_repeat_status_noop(client, make_issue):
+    """AC-05-06: T-01 OPEN→OPEN і T-09 CLOSED→CLOSED → 200 без змін."""
+    issue = make_issue()
+    r = client.patch(f"/issues/{issue['id']}/status", json={"status": "OPEN"})
+    assert r.status_code == 200
+    assert r.json() == client.get(f"/issues/{issue['id']}").json()
+    client.patch(f"/issues/{issue['id']}/status", json={"status": "CLOSED"})
+    r = client.patch(f"/issues/{issue['id']}/status", json={"status": "CLOSED"})
+    assert r.status_code == 200
+    assert r.json()["status"] == "CLOSED"
+
+
+def test_t09_invalid_status_enum_422(client, make_issue):
+    """AC-05-07: невалідний enum → 422 invalid_enum."""
+    issue = make_issue()
+    r = client.patch(f"/issues/{issue['id']}/status", json={"status": "DONE"})
+    assert r.status_code == 422
+    assert {"field": "status", "reason": "invalid_enum"} in r.json()["error"]["details"]
+    r = client.patch(f"/issues/{issue['id']}/status", json={"status": "closed"})
+    assert r.status_code == 422
+
+
+def test_t09_status_missing_field_422(client, make_issue):
+    """AC-05-07: тіло без поля status → 422 required."""
+    issue = make_issue()
+    r = client.patch(f"/issues/{issue['id']}/status", json={})
+    assert r.status_code == 422
+    assert {"field": "status", "reason": "required"} in r.json()["error"]["details"]
+
+
+def test_t09_status_not_found_404(client):
+    """404 для відсутньої заявки при зміні статусу."""
+    r = client.patch("/issues/999/status", json={"status": "OPEN"})
+    assert r.status_code == 404
+    assert r.json()["error"]["code"] == "ISSUE_NOT_FOUND"
+
+
+def test_t10_patch_closed_issue_rejected(client, make_issue):
+    """AC-04-06, P-08: редагування CLOSED → 409 ISSUE_CLOSED; дані не змінилися."""
+    issue = make_issue(priority="medium")
+    client.patch(f"/issues/{issue['id']}/status", json={"status": "CLOSED"})
+    r = client.patch(f"/issues/{issue['id']}", json={"priority": "high"})
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "ISSUE_CLOSED"
+    assert client.get(f"/issues/{issue['id']}").json()["priority"] == "medium"
+
+
+def test_t14_assign_and_unassign(client, make_issue):
+    """AC-06-01, 06-02: призначити виконавця і зняти (null)."""
+    issue = make_issue()
+    r = client.patch(f"/issues/{issue['id']}", json={"assignee_id": 2})
+    assert r.status_code == 200
+    assert r.json()["assignee_id"] == 2
+    r = client.patch(f"/issues/{issue['id']}", json={"assignee_id": None})
+    assert r.status_code == 200
+    assert r.json()["assignee_id"] is None
+
+
+@pytest.mark.parametrize("bad", [3, 0, "1", True])
+def test_t14_invalid_assignee_422(client, make_issue, bad):
+    """AC-06-03: assignee_id поза {1,2} → 422."""
+    issue = make_issue()
+    r = client.patch(f"/issues/{issue['id']}", json={"assignee_id": bad})
+    assert r.status_code == 422
