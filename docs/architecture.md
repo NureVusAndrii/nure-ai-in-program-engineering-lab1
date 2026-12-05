@@ -91,6 +91,12 @@ CREATE INDEX idx_comments_issue ON comments(issue_id, created_at, id);
 
 ## 3. Запланована структура коду (ЛР2–ЛР4)
 
+> **Фактична структура ЛР2** (назви файлів за методичними вказівками ЛР2, відповідальності ті самі):
+> `app/routes.py` = API boundary, `app/schemas.py` = схеми, `app/services.py` = Application Service,
+> `app/database.py` = SQLite Storage, `app/errors.py` = доменні винятки й формат помилок,
+> `app/main.py` = `create_app(db_path)`. Порт `IssueAdvisor` (ADR-02) не створювався: у ЛР2 FR-08
+> не реалізується, а порожня абстракція не потрібна; його буде додано в ЛР4. Правила §1–§2 не змінювалися.
+
 ```text
 app/main.py        створення FastAPI, підключення маршрутів і обробників помилок
 app/api.py         маршрути, перетворення винятків на коди api-contract §2

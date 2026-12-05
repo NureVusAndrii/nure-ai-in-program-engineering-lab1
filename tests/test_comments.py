@@ -64,3 +64,10 @@ def test_validation_checked_before_existence(client):
     r = client.post("/issues/999/comments", json={"author_id": 3, "text": "   "})
     assert r.status_code == 422
     assert {d["field"] for d in r.json()["error"]["details"]} == {"author_id", "text"}
+
+
+def test_comments_empty_list(client, make_issue):
+    issue = make_issue()
+    r = client.get(f"/issues/{issue['id']}/comments")
+    assert r.status_code == 200
+    assert r.json() == []

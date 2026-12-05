@@ -1,0 +1,3 @@
+task,executor,mode,skill_active,total_time,agent_time,first_result,edits_after_first,agent_test_reruns,ai_requests,ai_cost,tool_model,note
+matches_status,Гарнат А. С.,no-AI,N/A,ЗАПОВНИТИ (хв:с за секундоміром),N/A,4/4 перевірок для status з першого запуску,0,N/A,0,N/A,—,
+matches_priority,Вус А. М.,AI,ні,ЗАПОВНИТИ (хв:с за секундоміром),31 с (хід 1: 15 с),4/4 перевірок для priority з першого варіанта,0,1,2,$0.43 (показана оцінка Claude Code),Claude Code 2.1.332 / claude-sonnet-4-6,"Skill не вибрано; у ході 2 агент пробував git commit, відхилено дозволами"

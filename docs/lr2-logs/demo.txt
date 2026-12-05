@@ -1,0 +1,60 @@
+$ git clone <repo> && cd nure-ai-in-program-engineering-lab1
+d0649b0 README: встановлення з чистого клону, запуск через --factory, тести, приклади API, Skill і обмеження
+$ python3.13 -m venv .venv && . .venv/bin/activate && python -m pip install -q -r requirements-lock.txt
+
+Python 3.13.12
+$ python -m uvicorn app.main:create_app --factory --host 127.0.0.1
+
+$ curl -X GET /health 
+{"status":"ok"}
+[HTTP 200]
+
+$ curl -X POST /issues -d '{"title": "Login fails", "description": "500 on submit", "priority": "high"}'
+{"id":1,"title":"Login fails","description":"500 on submit","status":"OPEN","priority":"high","assignee_id":null,"created_at":"2026-12-05T19:29:55.643210Z"}
+[HTTP 201]
+
+$ curl -X POST /issues -d '{"title": "Typo on page"}'
+{"id":2,"title":"Typo on page","description":"","status":"OPEN","priority":"medium","assignee_id":null,"created_at":"2026-12-05T19:29:55.650651Z"}
+[HTTP 201]
+
+$ curl -X PATCH /issues/1 -d '{"assignee_id": 2}'
+{"id":1,"title":"Login fails","description":"500 on submit","status":"OPEN","priority":"high","assignee_id":2,"created_at":"2026-12-05T19:29:55.643210Z"}
+[HTTP 200]
+
+$ curl -X POST /issues/1/comments -d '{"author_id": 1, "text": "Reproduced on Firefox"}'
+{"id":1,"issue_id":1,"author_id":1,"text":"Reproduced on Firefox","created_at":"2026-12-05T19:29:55.665685Z"}
+[HTTP 201]
+
+$ curl -X PATCH /issues/1/status -d '{"status": "CLOSED"}'
+{"id":1,"title":"Login fails","description":"500 on submit","status":"CLOSED","priority":"high","assignee_id":2,"created_at":"2026-12-05T19:29:55.643210Z"}
+[HTTP 200]
+
+$ curl -X PATCH /issues/1/status -d '{"status": "OPEN"}'
+{"error":{"code":"INVALID_STATUS_TRANSITION","message":"Transition CLOSED -> OPEN is not allowed","details":[]}}
+[HTTP 409]
+
+$ curl -X GET /issues?status=OPEN&priority=high 
+[]
+[HTTP 200]
+
+$ curl -X GET /issues?status=CLOSED&priority=high 
+[{"id":1,"title":"Login fails","description":"500 on submit","status":"CLOSED","priority":"high","assignee_id":2,"created_at":"2026-12-05T19:29:55.643210Z"}]
+[HTTP 200]
+
+--- перезапуск застосунку ---
+
+$ curl -X GET /issues/1 
+{"id":1,"title":"Login fails","description":"500 on submit","status":"CLOSED","priority":"high","assignee_id":2,"created_at":"2026-12-05T19:29:55.643210Z"}
+[HTTP 200]
+
+$ curl -X GET /issues/1/comments 
+[{"id":1,"issue_id":1,"author_id":1,"text":"Reproduced on Firefox","created_at":"2026-12-05T19:29:55.665685Z"}]
+[HTTP 200]
+
+$ python -m pytest -q
+.........                                                                [100%]
+81 passed in 0.54s
+$ python -m ruff check app tests --select E4,E7,E9,F,I
+All checks passed!
+$ ls data/
+issues.db
