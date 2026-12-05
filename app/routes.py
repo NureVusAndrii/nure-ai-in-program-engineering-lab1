@@ -4,7 +4,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Request
 
-from app.schemas import CommentCreate, IssueCreate, IssueUpdate, StatusUpdate
+from app.schemas import (
+    CommentCreate,
+    IssueCreate,
+    IssueUpdate,
+    Priority,
+    Status,
+    StatusUpdate,
+)
 from app.services import IssueService
 
 router = APIRouter()
@@ -34,8 +41,8 @@ def create_issue(body: IssueCreate, request: Request):
 
 
 @router.get("/issues")
-def list_issues(request: Request):
-    return _svc(request).list_issues()
+def list_issues(request: Request, status: Status | None = None, priority: Priority | None = None):
+    return _svc(request).list_issues(status, priority)
 
 
 @router.get("/issues/{id}")

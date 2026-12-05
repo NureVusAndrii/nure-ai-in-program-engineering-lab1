@@ -58,13 +58,15 @@ class IssueService:
         finally:
             conn.close()
 
-    def list_issues(self) -> list[dict]:
+    def list_issues(self, status: str | None = None, priority: str | None = None) -> list[dict]:
+        """Фільтри разом — логічне AND (FR-02); для малого набору — фільтрація в Python."""
         conn = self._conn()
         try:
             rows = conn.execute("SELECT * FROM issues ORDER BY created_at, id").fetchall()
         finally:
             conn.close()
-        return [dict(r) for r in rows]
+        issues = (dict(r) for r in rows)
+        return [i for i in issues if matches_status(i, status) and matches_priority(i, priority)]
 
     def update_issue(self, issue_id: int, data: IssueUpdate) -> dict:
         """PATCH /issues/{id}: змінює лише передані поля (§8 P-01–P-09).

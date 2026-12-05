@@ -281,3 +281,60 @@ def test_t08_invalid_assignee_422(client, make_issue, bad):
     assert r.status_code == 422
     assert r.json()["error"]["details"][0]["field"] == "assignee_id"
     assert client.get(f"/issues/{issue['id']}").json()["assignee_id"] == 1
+
+
+# --- Зріз D: фільтри status і priority (T04, T05, T06) ---
+
+
+@pytest.fixture
+def four_issues(client, make_issue):
+    """Чотири комбінації: (OPEN, high), (OPEN, low), (IN_PROGRESS, high), (CLOSED, low)."""
+    a = make_issue(title="Open high", priority="high")
+    b = make_issue(title="Open low", priority="low")
+    c = make_issue(title="In progress high", priority="high")
+    d = make_issue(title="Closed low", priority="low")
+    client.patch(f"/issues/{c['id']}/status", json={"status": "IN_PROGRESS"})
+    client.patch(f"/issues/{d['id']}/status", json={"status": "CLOSED"})
+    return [client.get(f"/issues/{x['id']}").json() for x in (a, b, c, d)]
+
+
+def ids(response):
+    assert response.status_code == 200
+    return [i["id"] for i in response.json()]
+
+
+def test_t04_status_filter_only(client, four_issues):
+    a, b, c, d = four_issues
+    assert ids(client.get("/issues", params={"status": "OPEN"})) == [a["id"], b["id"]]
+    assert ids(client.get("/issues", params={"status": "CLOSED"})) == [d["id"]]
+
+
+def test_t04_no_matches_returns_empty_list(client, make_issue):
+    make_issue()
+    r = client.get("/issues", params={"status": "IN_PROGRESS"})
+    assert r.status_code == 200
+    assert r.json() == []
+
+
+def test_t05_priority_filter_only(client, four_issues):
+    a, b, c, d = four_issues
+    assert ids(client.get("/issues", params={"priority": "low"})) == [b["id"], d["id"]]
+    assert ids(client.get("/issues", params={"priority": "medium"})) == []
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"priority": "urgent"}, {"priority": "High"}, {"status": "open"}, {"status": "DONE"}],
+)
+def test_t05_invalid_filter_value_422(client, params):
+    r = client.get("/issues", params=params)
+    assert r.status_code == 422
+    field = next(iter(params))
+    assert r.json()["error"]["details"] == [{"field": field, "reason": "invalid_enum"}]
+
+
+def test_t06_two_filters_are_and(client, four_issues):
+    a, b, c, d = four_issues
+    # «важливі відкриті заявки» (D-09): лише перетин, а не об'єднання
+    assert ids(client.get("/issues", params={"status": "OPEN", "priority": "high"})) == [a["id"]]
+    assert ids(client.get("/issues", params={"status": "CLOSED", "priority": "high"})) == []
