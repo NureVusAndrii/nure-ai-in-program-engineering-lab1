@@ -37,10 +37,10 @@ def _detail(err: dict) -> dict:
     loc = [str(p) for p in err.get("loc", ()) if p not in ("body", "query", "path")]
     etype = err.get("type", "")
     field = "body" if etype == "json_invalid" else (".".join(loc) or "body")
-    if etype in _REASONS:
-        reason = _REASONS[etype]
-    elif err.get("input", ...) is None and loc:
+    if err.get("input", ...) is None and loc and etype != "missing":
         reason = "null_not_allowed"
+    elif etype in _REASONS:
+        reason = _REASONS[etype]
     else:
         reason = "invalid_type"
     return {"field": field, "reason": reason}
