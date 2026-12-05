@@ -8,7 +8,7 @@ from app.schemas import CommentCreate, IssueCreate, IssueUpdate, StatusUpdate
 
 # Дозволені переходи (§7 T-02, T-03, T-06); no-op — окрема гілка; решта — 409.
 _ALLOWED_TRANSITIONS = {("OPEN", "IN_PROGRESS"), ("OPEN", "CLOSED"), ("IN_PROGRESS", "CLOSED")}
-# Імена колонок не можна передати параметром SQL, тому дозволені лише ці (рев'ю AI-draft).
+# Поля, які змінює PATCH /issues/{id} (§6); порядок збігається з UPDATE в update_issue.
 _EDITABLE = ("title", "description", "priority", "assignee_id")
 
 
@@ -74,7 +74,6 @@ class IssueService:
         BEGIN IMMEDIATE re-читає статус перед записом — атомарність §8.
         """
         changes = data.changes()
-        assert changes and set(changes) <= set(_EDITABLE)  # гарантує схема IssueUpdate
         conn = self._conn()
         try:
             conn.execute("BEGIN IMMEDIATE")
@@ -83,10 +82,12 @@ class IssueService:
                 raise IssueNotFound(issue_id)
             if row["status"] == "CLOSED":
                 raise IssueClosed(issue_id)
-            setters = ", ".join(f"{col} = ?" for col in changes)
+            # Фіксований UPDATE: відсутні поля отримують поточні значення (P-01).
+            new = {col: changes.get(col, row[col]) for col in _EDITABLE}
             conn.execute(
-                f"UPDATE issues SET {setters} WHERE id = ?",
-                [*changes.values(), issue_id],
+                "UPDATE issues SET title = ?, description = ?, priority = ?, assignee_id = ?"
+                " WHERE id = ?",
+                (*[new[col] for col in _EDITABLE], issue_id),
             )
             result = self._get(conn, issue_id)
             conn.execute("COMMIT")
