@@ -117,7 +117,7 @@ def test_t07_patch_changes_single_field(client, make_issue):
     assert upd["assignee_id"] is None
 
 
-def test_t07_patch_empty_body_422(client, make_issue):
+def test_t14_patch_empty_body_422(client, make_issue):
     """AC-04-03: порожнє тіло → 422 empty_update."""
     issue = make_issue()
     r = client.patch(f"/issues/{issue['id']}", json={})
@@ -125,7 +125,7 @@ def test_t07_patch_empty_body_422(client, make_issue):
     assert {"field": "body", "reason": "empty_update"} in r.json()["error"]["details"]
 
 
-def test_t07_patch_status_field_unknown(client, make_issue):
+def test_t14_patch_status_field_rejected(client, make_issue):
     """AC-04-04: status у тілі PATCH → 422 unknown_field; статус не змінився."""
     issue = make_issue()
     r = client.patch(f"/issues/{issue['id']}", json={"status": "CLOSED"})
@@ -149,13 +149,31 @@ def test_t07_patch_not_found_404(client):
     assert r.json()["error"]["code"] == "ISSUE_NOT_FOUND"
 
 
-def test_t08_patch_atomic(client, make_issue):
+def test_t07_patch_mixed_valid_invalid_is_atomic(client, make_issue):
     """AC-04-02: змішані валідні й невалідні поля → 422; жодну зміну не збережено."""
     issue = make_issue(priority="medium")
     r = client.patch(f"/issues/{issue['id']}", json={"priority": "high", "title": "ab"})
     assert r.status_code == 422
     assert {"field": "title", "reason": "length_out_of_range"} in r.json()["error"]["details"]
     assert client.get(f"/issues/{issue['id']}").json()["priority"] == "medium"
+    assert client.get(f"/issues/{issue['id']}").json()["title"] == issue["title"]
+
+
+@pytest.mark.parametrize("body", [{"foo": 1}, {"id": 5}, {"created_at": "x"}])
+def test_t14_patch_unknown_field_422(client, make_issue, body):
+    issue = make_issue()
+    r = client.patch(f"/issues/{issue['id']}", json=body)
+    assert r.status_code == 422
+    assert r.json()["error"]["details"] == [{"field": next(iter(body)), "reason": "unknown_field"}]
+    assert client.get(f"/issues/{issue['id']}").json() == issue
+
+
+@pytest.mark.parametrize("field", ["title", "description", "priority"])
+def test_t07_null_not_allowed_for_all_non_nullable(client, make_issue, field):
+    issue = make_issue()
+    r = client.patch(f"/issues/{issue['id']}", json={field: None})
+    assert r.json()["error"]["details"] == [{"field": field, "reason": "null_not_allowed"}]
+    assert client.get(f"/issues/{issue['id']}").json() == issue
 
 
 def test_t09_allowed_transitions(client, make_issue):
@@ -177,7 +195,7 @@ def test_t09_open_to_closed_direct(client, make_issue):
     assert r.json()["status"] == "CLOSED"
 
 
-def test_t09_forbidden_transitions(client, make_issue):
+def test_t10_forbidden_transitions(client, make_issue):
     """AC-05-04, 05-05: T-04 IN_PROGRESS→OPEN і T-07 CLOSED→OPEN → 409."""
     issue = make_issue()
     client.patch(f"/issues/{issue['id']}/status", json={"status": "IN_PROGRESS"})
@@ -233,7 +251,7 @@ def test_t09_status_not_found_404(client):
     assert r.json()["error"]["code"] == "ISSUE_NOT_FOUND"
 
 
-def test_t10_patch_closed_issue_rejected(client, make_issue):
+def test_patch_closed_issue_409(client, make_issue):
     """AC-04-06, P-08: редагування CLOSED → 409 ISSUE_CLOSED; дані не змінилися."""
     issue = make_issue(priority="medium")
     client.patch(f"/issues/{issue['id']}/status", json={"status": "CLOSED"})
@@ -243,7 +261,7 @@ def test_t10_patch_closed_issue_rejected(client, make_issue):
     assert client.get(f"/issues/{issue['id']}").json()["priority"] == "medium"
 
 
-def test_t14_assign_and_unassign(client, make_issue):
+def test_t08_assign_and_unassign(client, make_issue):
     """AC-06-01, 06-02: призначити виконавця і зняти (null)."""
     issue = make_issue()
     r = client.patch(f"/issues/{issue['id']}", json={"assignee_id": 2})
@@ -255,8 +273,11 @@ def test_t14_assign_and_unassign(client, make_issue):
 
 
 @pytest.mark.parametrize("bad", [3, 0, "1", True])
-def test_t14_invalid_assignee_422(client, make_issue, bad):
+def test_t08_invalid_assignee_422(client, make_issue, bad):
     """AC-06-03: assignee_id поза {1,2} → 422."""
     issue = make_issue()
+    client.patch(f"/issues/{issue['id']}", json={"assignee_id": 1})
     r = client.patch(f"/issues/{issue['id']}", json={"assignee_id": bad})
     assert r.status_code == 422
+    assert r.json()["error"]["details"][0]["field"] == "assignee_id"
+    assert client.get(f"/issues/{issue['id']}").json()["assignee_id"] == 1

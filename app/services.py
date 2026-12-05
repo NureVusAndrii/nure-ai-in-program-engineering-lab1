@@ -8,6 +8,8 @@ from app.schemas import IssueCreate, IssueUpdate, StatusUpdate
 
 # Дозволені переходи (§7 T-02, T-03, T-06); no-op — окрема гілка; решта — 409.
 _ALLOWED_TRANSITIONS = {("OPEN", "IN_PROGRESS"), ("OPEN", "CLOSED"), ("IN_PROGRESS", "CLOSED")}
+# Імена колонок не можна передати параметром SQL, тому дозволені лише ці (рев'ю AI-draft).
+_EDITABLE = ("title", "description", "priority", "assignee_id")
 
 
 def _now() -> str:
@@ -70,6 +72,7 @@ class IssueService:
         BEGIN IMMEDIATE re-читає статус перед записом — атомарність §8.
         """
         changes = data.changes()
+        assert changes and set(changes) <= set(_EDITABLE)  # гарантує схема IssueUpdate
         conn = self._conn()
         try:
             conn.execute("BEGIN IMMEDIATE")
@@ -86,11 +89,9 @@ class IssueService:
             result = self._get(conn, issue_id)
             conn.execute("COMMIT")
             return result
-        except Exception:
-            try:
+        except BaseException:
+            if conn.in_transaction:
                 conn.execute("ROLLBACK")
-            except Exception:
-                pass
             raise
         finally:
             conn.close()
@@ -113,11 +114,9 @@ class IssueService:
             result = self._get(conn, issue_id)
             conn.execute("COMMIT")
             return result
-        except Exception:
-            try:
+        except BaseException:
+            if conn.in_transaction:
                 conn.execute("ROLLBACK")
-            except Exception:
-                pass
             raise
         finally:
             conn.close()
