@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Request
 
-from app.schemas import IssueCreate, IssueUpdate, StatusUpdate
+from app.schemas import CommentCreate, IssueCreate, IssueUpdate, StatusUpdate
 from app.services import IssueService
 
 router = APIRouter()
@@ -51,3 +51,13 @@ def update_issue(issue_id: IssueId, body: IssueUpdate, request: Request):
 @router.patch("/issues/{id}/status")
 def update_status(issue_id: IssueId, body: StatusUpdate, request: Request):
     return _svc(request).update_status(issue_id, body)
+
+
+@router.post("/issues/{id}/comments", status_code=201)
+def add_comment(issue_id: IssueId, body: CommentCreate, request: Request):
+    return _svc(request).add_comment(issue_id, body)
+
+
+@router.get("/issues/{id}/comments")
+def list_comments(issue_id: IssueId, request: Request):
+    return _svc(request).list_comments(issue_id)

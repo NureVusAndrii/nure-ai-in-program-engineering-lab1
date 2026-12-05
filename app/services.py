@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from app import database
 from app.errors import InvalidTransition, IssueClosed, IssueNotFound
-from app.schemas import IssueCreate, IssueUpdate, StatusUpdate
+from app.schemas import CommentCreate, IssueCreate, IssueUpdate, StatusUpdate
 
 # Дозволені переходи (§7 T-02, T-03, T-06); no-op — окрема гілка; решта — 409.
 _ALLOWED_TRANSITIONS = {("OPEN", "IN_PROGRESS"), ("OPEN", "CLOSED"), ("IN_PROGRESS", "CLOSED")}
@@ -120,3 +120,36 @@ class IssueService:
             raise
         finally:
             conn.close()
+
+    def add_comment(self, issue_id: int, data: CommentCreate) -> dict:
+        """Коментар дозволений і для CLOSED (§7.1); відсутня заявка -> IssueNotFound."""
+        conn = self._conn()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            self._get(conn, issue_id)
+            cur = conn.execute(
+                "INSERT INTO comments (issue_id, author_id, text, created_at)"
+                " VALUES (?, ?, ?, ?)",
+                (issue_id, data.author_id, data.text, _now()),
+            )
+            row = conn.execute("SELECT * FROM comments WHERE id = ?", (cur.lastrowid,)).fetchone()
+            conn.execute("COMMIT")
+            return dict(row)
+        except BaseException:
+            if conn.in_transaction:
+                conn.execute("ROLLBACK")
+            raise
+        finally:
+            conn.close()
+
+    def list_comments(self, issue_id: int) -> list[dict]:
+        conn = self._conn()
+        try:
+            self._get(conn, issue_id)
+            rows = conn.execute(
+                "SELECT * FROM comments WHERE issue_id = ? ORDER BY created_at, id",
+                (issue_id,),
+            ).fetchall()
+        finally:
+            conn.close()
+        return [dict(r) for r in rows]
