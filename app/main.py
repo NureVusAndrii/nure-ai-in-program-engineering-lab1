@@ -7,6 +7,7 @@
 from fastapi import FastAPI
 
 from app import database
+from app.errors import install_handlers
 from app.routes import router
 from app.services import IssueService
 
@@ -17,5 +18,6 @@ def create_app(db_path: str | None = None) -> FastAPI:
     database.init_db(path)
     app = FastAPI(title="Mini Issue Tracker", version="0.2.0")
     app.state.service = IssueService(path)
+    install_handlers(app)
     app.include_router(router)
     return app
