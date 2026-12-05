@@ -153,3 +153,16 @@ class IssueService:
         finally:
             conn.close()
         return [dict(r) for r in rows]
+
+
+# --- Зріз D: предикати фільтрації (мікроексперимент ЛР2, крок 6) ---
+# Контракт: value=None — «не фільтрувати»; інакше точне порівняння (регістр важливий).
+# Чисті функції: вхід не змінюють, до БД не звертаються.
+
+
+def matches_status(issue: dict, value: str | None) -> bool:
+    raise NotImplementedError
+
+
+def matches_priority(issue: dict, value: str | None) -> bool:
+    raise NotImplementedError
