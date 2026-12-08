@@ -8,10 +8,13 @@
     python scripts/lr3_matrix.py control   # крок 4: контрольний запит для кожної M
     python scripts/lr3_matrix.py matrix    # крок 5: прогони й reports/lr3/matrix.csv
     python scripts/lr3_matrix.py timing    # §6: час повного прогону T0/T1 на R0
+    python scripts/lr3_matrix.py fixes     # крок 8: fail -> fix -> pass для M1 і M3
+    python scripts/lr3_matrix.py bandit    # крок 10: Bandit для M3 і виправленої M3
 """
 
 import csv
 import io
+import json
 import subprocess
 import sys
 import tarfile
@@ -22,6 +25,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "reports" / "lr3"
 CODE = {"R0": "lab02-implemented", "M1": "exp/m1", "M2": "exp/m2", "M3": "exp/m3"}
+FIXES = {"M1": ("exp/m1-fix", "tests/test_issues.py::test_t10_forbidden_transitions"),
+         "M3": ("exp/m3-fix", "tests/test_lr3_ai.py::test_title_exact_round_trip")}
 TESTS = {"T0": "lab02-implemented", "T1": "lab03-t1"}
 
 
@@ -97,11 +102,12 @@ def run(code: str, tests: str) -> dict:
                 msg = (bad.get("message") or "").splitlines()[0][:150]
                 cls = (case.get("classname") or "").split(".")[-1]
                 failed.append(f"{cls}::{case.get('name')} | {msg}")
+        stdout = res.stdout.replace("/private" + d + "/", "").replace(d + "/", "")
     log = OUT / "runs" / f"{code}-{tests}.txt"
     log.parent.mkdir(parents=True, exist_ok=True)
     head = f"code {code} = {CODE[code]} ({sha(CODE[code])}); tests {tests} = {TESTS[tests]} ({sha(TESTS[tests])})\n"
-    log.write_text(head + res.stdout, encoding="utf-8")
-    summary = res.stdout.strip().splitlines()[-1]
+    log.write_text(head + stdout, encoding="utf-8")
+    summary = stdout.strip().splitlines()[-1]
     return {"code": code, "code_sha": sha(CODE[code]), "tests": tests,
             "tests_sha": sha(TESTS[tests]), "summary": summary,
             "detected": "так" if failed else "ні", "failed": " ; ".join(failed)}
@@ -141,5 +147,56 @@ def timing(repeats: int = 5) -> None:
     print("\n".join(lines))
 
 
+def _pytest(code_ref: str, tests_ref: str, *args: str) -> str:
+    with tempfile.TemporaryDirectory() as d:
+        export(code_ref, "app", Path(d))
+        export(tests_ref, "tests", Path(d))
+        res = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "no:warnings",
+             "--tb=line", *args], cwd=d, capture_output=True, text=True)
+        cmd = "python -m ruff check app tests --select E4,E7,E9,F,I"
+        ruff = subprocess.run([sys.executable, *cmd.split()[1:]], cwd=d,
+                              capture_output=True, text=True)
+    out = res.stdout.replace("/private" + d + "/", "").replace(d + "/", "")
+    return out.strip() + ("\n$ " + cmd + "\n" + ruff.stdout.strip() if not args else "")
+
+
+def fixes() -> None:
+    """Крок 8: fail -> fix -> pass для M1 і M3; патчі в reports/lr3/patches/."""
+    pdir = OUT / "patches"
+    pdir.mkdir(exist_ok=True)
+    pairs = [("m1", "lab02-implemented", "exp/m1"), ("m1-fix", "exp/m1", "exp/m1-fix"),
+             ("m2", "lab02-implemented", "exp/m2"), ("m3", "lab02-implemented", "exp/m3"),
+             ("m3-fix", "exp/m3", "exp/m3-fix")]
+    for name, a, b in pairs:
+        diff = subprocess.check_output(["git", "diff", a, b, "--", "app"], cwd=ROOT, text=True)
+        (pdir / f"{name}.patch").write_text(diff, encoding="utf-8")
+    for m, (fix, target) in FIXES.items():
+        t1 = TESTS["T1"]
+        parts = [f"# {m}: {CODE[m]} ({sha(CODE[m])}) -> {fix} ({sha(fix)}); T1 = {t1} ({sha(t1)})",
+                 f"## До виправлення: {target} на {m}", _pytest(CODE[m], t1, target),
+                 f"## Після виправлення: {target}", _pytest(fix, t1, target)]
+        for i in (1, 2):
+            parts += [f"## Після виправлення: повний T1, прогін {i}", _pytest(fix, t1)]
+        text = "\n".join(parts) + "\n"
+        (OUT / f"fix-{m.lower()}.txt").write_text(text, encoding="utf-8")
+        print(text)
+
+
+def bandit() -> None:
+    """Крок 10: Bandit для M3 і виправленої M3 з тими самими параметрами, що й для R0."""
+    for name, ref in (("bandit-m3.json", "exp/m3"), ("bandit-m3-fixed.json", "exp/m3-fix")):
+        with tempfile.TemporaryDirectory() as d:
+            export(ref, "app", Path(d))
+            subprocess.run([sys.executable, "-m", "bandit", "-r", "app", "-f", "json",
+                            "-o", str(OUT / name)], cwd=d, capture_output=True)
+        data = json.loads((OUT / name).read_text(encoding="utf-8"))
+        data["lr3_commit"] = f"{ref} {sha(ref)}"
+        (OUT / name).write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        found = [(r["test_id"], r["filename"], r["line_number"], r["issue_severity"],
+                  r["issue_confidence"]) for r in data["results"]]
+        print(name, ref, sha(ref), found or "0 issues")
+
+
 if __name__ == "__main__":
-    {"control": control, "matrix": matrix, "timing": timing}[sys.argv[1]]()
+    {"control": control, "matrix": matrix, "timing": timing, "fixes": fixes, "bandit": bandit}[sys.argv[1]]()

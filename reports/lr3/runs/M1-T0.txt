@@ -4,10 +4,10 @@ code M1 = exp/m1 (4985385); tests T0 = lab02-implemented (c57307d)
 =================================== FAILURES ===================================
 E   assert 200 == 409
      +  where 200 = <Response [200 OK]>.status_code
-/private/var/folders/z2/rsgx0ty56fv1jf5gdbpt6nb80000gn/T/tmpiy4eflbo/tests/test_contract.py:5: assert 200 == 409
+tests/test_contract.py:5: assert 200 == 409
 E   assert 200 == 409
      +  where 200 = <Response [200 OK]>.status_code
-/private/var/folders/z2/rsgx0ty56fv1jf5gdbpt6nb80000gn/T/tmpiy4eflbo/tests/test_issues.py:210: assert 200 == 409
+tests/test_issues.py:210: assert 200 == 409
 =========================== short test summary info ============================
 FAILED tests/test_contract.py::test_error_body_format - assert 200 == 409
 FAILED tests/test_issues.py::test_t10_forbidden_transitions - assert 200 == 409
