@@ -1,0 +1,41 @@
+# Крок 1. Фіксація R0/T0 (2026-12-08 13:08)
+lab02-implemented = c57307dbcfb0437e0ce1c08ce30af16dc94d62fc
+HEAD = c57307dbcfb0437e0ce1c08ce30af16dc94d62fc
+Python 3.13.12
+pytest 9.2.0
+Name: pytest-cov	Version: 7.1.0
+Name: coverage	Version: 7.18.0
+Name: bandit	Version: 1.9.4
+Name: ruff	Version: 0.17.6
+Name: fastapi	Version: 0.165.2
+Name: pydantic	Version: 2.14.4
+
+$ python -m pytest -q
+..........                                                               [100%]
+82 passed in 0.50s
+
+$ python -m pytest --cov=app --cov-branch --cov-report=term-missing --cov-report=json:reports/lr3/coverage-t0.json
+........................................................................ [ 87%]
+..........                                                               [100%]
+================================ tests coverage ================================
+______________ coverage: platform darwin, python 3.13.12-final-0 _______________
+
+Name              Stmts   Miss Branch BrPart  Cover   Missing
+-------------------------------------------------------------
+app/__init__.py       0      0      0      0   100%
+app/database.py      20      0      0      0   100%
+app/errors.py        45      0      8      1    98%   59->58
+app/main.py          13      0      0      0   100%
+app/routes.py        35      0      0      0   100%
+app/schemas.py       38      0      4      0   100%
+app/services.py     112      0     20      3    98%   96->98, 121->123, 142->144
+-------------------------------------------------------------
+TOTAL               263      0     32      4    99%
+Coverage JSON written to file reports/lr3/coverage-t0.json
+82 passed in 0.74s
+
+$ python -m bandit -r app -f json -o reports/lr3/bandit-r0.json
+[main]	INFO	cli include tests: None
+[main]	INFO	cli exclude tests: None
+[json]	INFO	JSON output written to file: reports/lr3/bandit-r0.json
+exit=0
