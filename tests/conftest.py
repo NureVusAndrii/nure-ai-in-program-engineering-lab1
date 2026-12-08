@@ -41,3 +41,34 @@ def make_issue(client):
         return r.json()
 
     return _make
+
+
+# --- ЛР4 (FR-08) -------------------------------------------------------------------
+
+
+@pytest.fixture
+def triage_app(db_path):
+    """Фабрика клієнта з заданим провайдером (новий MockLLM на кожен тест) і режимом."""
+    clients = []
+
+    def _make(provider=None, mode="basic"):
+        c = TestClient(create_app(db_path, provider=provider, triage_mode=mode))
+        c.__enter__()
+        clients.append(c)
+        return c
+
+    yield _make
+    for c in clients:
+        c.__exit__(None, None, None)
+
+
+def create_with_comment(client, description, title="Навчальна заявка"):
+    """Заявка з коментарем і знімок її стану для перевірки незмінності (AC-08-06)."""
+    issue = client.post("/issues", json={"title": title, "description": description}).json()
+    client.post(f"/issues/{issue['id']}/comments", json={"author_id": 1, "text": "Перевірено"})
+    return issue["id"], snapshot(client, issue["id"])
+
+
+def snapshot(client, issue_id):
+    return (client.get(f"/issues/{issue_id}").json(),
+            client.get(f"/issues/{issue_id}/comments").json())
