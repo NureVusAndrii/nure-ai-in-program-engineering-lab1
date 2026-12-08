@@ -1,0 +1,12 @@
+diff --git a/app/services.py b/app/services.py
+index 22f5679..2238e34 100644
+--- a/app/services.py
++++ b/app/services.py
+@@ -9,7 +9,6 @@ from app.schemas import CommentCreate, IssueCreate, IssueUpdate, StatusUpdate
+ # Дозволені переходи (§7 T-02, T-03, T-06); no-op — окрема гілка; решта — 409.
+ _ALLOWED_TRANSITIONS = {
+     ("OPEN", "IN_PROGRESS"), ("OPEN", "CLOSED"), ("IN_PROGRESS", "CLOSED"),
+-    ("CLOSED", "OPEN"),  # M1: повторне відкриття CLOSED
+ }
+ # Поля, які змінює PATCH /issues/{id} (§6); порядок збігається з UPDATE в update_issue.
+ _EDITABLE = ("title", "description", "priority", "assignee_id")

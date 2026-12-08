@@ -1,0 +1,76 @@
+diff --git a/app/schemas.py b/app/schemas.py
+index 63f312b..07562b7 100644
+--- a/app/schemas.py
++++ b/app/schemas.py
+@@ -51,7 +51,7 @@ class IssueUpdate(StrictModel):
+     title: Title = None  # type: ignore[assignment]
+     description: Description = None  # type: ignore[assignment]
+     priority: Priority = None  # type: ignore[assignment]
+-    assignee_id: UserId | None = None
++    assignee_id: int | None = None  # M2: виконавця перевіряє сервіс, а не схема
+ 
+     @model_validator(mode="before")
+     @classmethod
+diff --git a/app/services.py b/app/services.py
+index aca0316..21b1e6d 100644
+--- a/app/services.py
++++ b/app/services.py
+@@ -2,9 +2,17 @@
+ 
+ from datetime import datetime, timezone
+ 
++from fastapi.exceptions import RequestValidationError
++
+ from app import database
+ from app.errors import InvalidTransition, IssueClosed, IssueNotFound
+-from app.schemas import CommentCreate, IssueCreate, IssueUpdate, StatusUpdate
++from app.schemas import (
++    KNOWN_USER_IDS,
++    CommentCreate,
++    IssueCreate,
++    IssueUpdate,
++    StatusUpdate,
++)
+ 
+ # Дозволені переходи (§7 T-02, T-03, T-06); no-op — окрема гілка; решта — 409.
+ _ALLOWED_TRANSITIONS = {("OPEN", "IN_PROGRESS"), ("OPEN", "CLOSED"), ("IN_PROGRESS", "CLOSED")}
+@@ -76,26 +84,27 @@ class IssueService:
+         changes = data.changes()
+         conn = self._conn()
+         try:
+-            conn.execute("BEGIN IMMEDIATE")
+             row = conn.execute("SELECT * FROM issues WHERE id = ?", (issue_id,)).fetchone()
+             if row is None:
+                 raise IssueNotFound(issue_id)
+             if row["status"] == "CLOSED":
+                 raise IssueClosed(issue_id)
+-            # Фіксований UPDATE: відсутні поля отримують поточні значення (P-01).
++            # M2: спочатку записуються title/description/priority (autocommit),
++            # виконавець перевіряється лише після цього запису.
+             new = {col: changes.get(col, row[col]) for col in _EDITABLE}
+             conn.execute(
+-                "UPDATE issues SET title = ?, description = ?, priority = ?, assignee_id = ?"
+-                " WHERE id = ?",
+-                (*[new[col] for col in _EDITABLE], issue_id),
++                "UPDATE issues SET title = ?, description = ?, priority = ? WHERE id = ?",
++                (new["title"], new["description"], new["priority"], issue_id),
+             )
+-            result = self._get(conn, issue_id)
+-            conn.execute("COMMIT")
+-            return result
+-        except BaseException:
+-            if conn.in_transaction:
+-                conn.execute("ROLLBACK")
+-            raise
++            if "assignee_id" in changes:
++                aid = changes["assignee_id"]
++                if aid is not None and aid not in KNOWN_USER_IDS:
++                    raise RequestValidationError([{
++                        "type": "unknown_user", "loc": ("body", "assignee_id"),
++                        "msg": f"User {aid} does not exist", "input": aid,
++                    }])
++                conn.execute("UPDATE issues SET assignee_id = ? WHERE id = ?", (aid, issue_id))
++            return self._get(conn, issue_id)
+         finally:
+             conn.close()
+ 

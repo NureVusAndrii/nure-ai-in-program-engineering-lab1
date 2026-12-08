@@ -1,0 +1,8 @@
+Застосуй Skill tracker-slice v1 до зрізу B (статуси). Тест T10 (tests/test_issues.py::test_t10_forbidden_transitions) падає на цій копії коду.
+Очікування тесту (не змінюється): для CLOSED → OPEN відповідь 409 INVALID_STATUS_TRANSITION, а повторний GET повертає статус CLOSED (AC-05-04, §7 T-07).
+Фактичний результат прогону:
+  tests/test_issues.py:210: assert 200 == 409
+  tests/test_contract.py::test_error_body_format: assert 200 == 409
+Контрольний запит: CLOSED → PATCH /issues/1/status {"status":"OPEN"} → HTTP 200, GET /issues/1 → status "OPEN".
+Моя гіпотеза: у матриці дозволених переходів сервісу (app/services.py, _ALLOWED_TRANSITIONS) з'явилася пара CLOSED → OPEN, тому update_status не піднімає InvalidTransition.
+Зістав причину з контрактом і запропонуй мінімальну зміну лише в реалізації (файли зрізу B у app/). Тести не змінюй. Спочатку дай план і дочекайся підтвердження.

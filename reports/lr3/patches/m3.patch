@@ -1,0 +1,15 @@
+diff --git a/app/services.py b/app/services.py
+index aca0316..b15820f 100644
+--- a/app/services.py
++++ b/app/services.py
+@@ -44,8 +44,8 @@ class IssueService:
+         try:
+             cur = conn.execute(
+                 "INSERT INTO issues (title, description, priority, created_at)"
+-                " VALUES (?, ?, ?, ?)",
+-                (data.title, data.description, data.priority, _now()),
++                f" VALUES ('{data.title}', ?, ?, ?)",  # M3: title вставлено в текст SQL
++                (data.description, data.priority, _now()),
+             )
+             return self._get(conn, cur.lastrowid)
+         finally:
