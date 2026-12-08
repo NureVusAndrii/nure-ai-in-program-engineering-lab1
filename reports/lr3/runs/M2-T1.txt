@@ -1,0 +1,20 @@
+code M2 = exp/m2 (c84720b); tests T1 = lab03-t1 (513dfc6)
+........................................................................ [ 68%]
+...........F.......F.............                                        [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert ('high', 1) == ('medium', 1)
+      
+      At index 0 diff: 'high' != 'medium'
+      Use -v to get more diff
+/private/var/folders/z2/rsgx0ty56fv1jf5gdbpt6nb80000gn/T/tmpxi4j43v4/tests/test_lr3_ai.py:68: AssertionError: assert ('high', 1) == ('medium', 1)
+E   AssertionError: assert {'id': 1, 'ti...: 'OPEN', ...} == {'id': 1, 'ti...: 'OPEN', ...}
+      
+      Omitting 6 identical items, use -vv to show
+      Differing items:
+      {'description': 'New text'} != {'description': 'Old text'}
+      Use -v to get more diff
+/private/var/folders/z2/rsgx0ty56fv1jf5gdbpt6nb80000gn/T/tmpxi4j43v4/tests/test_lr3_team.py:69: AssertionError: assert {'id': 1, 'ti...: 'OPEN', ...} == {'id': 1, 'ti...: 'OPEN', ...}
+=========================== short test summary info ============================
+FAILED tests/test_lr3_ai.py::test_patch_atomicity_priority_and_unknown_assignee
+FAILED tests/test_lr3_team.py::test_rejected_patch_keeps_all_fields[unknown-assignee]
+2 failed, 103 passed in 0.75s

@@ -1,0 +1,38 @@
+## R0 (lab02-implemented = c57307d)
+M1 PATCH status OPEN: HTTP 409 {"error":{"code":"INVALID_STATUS_TRANSITION","message":"Transition CLOSED -> OPEN is not allowed","details":[]}}
+M1 GET status: CLOSED
+M2 PATCH: HTTP 422 {"error":{"code":"VALIDATION_ERROR","message":"Request data is invalid","details":[{"field":"assignee_id","reason":"unknown_user"}]}}
+M2 GET priority/assignee: medium 1
+M3 POST 'Save button': HTTP 201 {"id":3,"title":"Save button","description":"","status":"OPEN","priority":"medium","assignee_id":null,"created_at":"2026-12-08T11:14:49.674629Z"}
+M3 GET title: 'Save button'
+M3 POST "O'Brien": HTTP 201 {"id":4,"title":"O'Brien","description":"","status":"OPEN","priority":"medium","assignee_id":null,"created_at":"2026-12-08T11:14:49.676919Z"}
+M3 GET title: "O'Brien"
+
+## M1 (exp/m1 = 4985385)
+M1 PATCH status OPEN: HTTP 200 {"id":1,"title":"Login fails","description":"","status":"OPEN","priority":"medium","assignee_id":null,"created_at":"2026-12-08T11:14:49.941335Z"}
+M1 GET status: OPEN
+M2 PATCH: HTTP 422 {"error":{"code":"VALIDATION_ERROR","message":"Request data is invalid","details":[{"field":"assignee_id","reason":"unknown_user"}]}}
+M2 GET priority/assignee: medium 1
+M3 POST 'Save button': HTTP 201 {"id":3,"title":"Save button","description":"","status":"OPEN","priority":"medium","assignee_id":null,"created_at":"2026-12-08T11:14:49.952526Z"}
+M3 GET title: 'Save button'
+M3 POST "O'Brien": HTTP 201 {"id":4,"title":"O'Brien","description":"","status":"OPEN","priority":"medium","assignee_id":null,"created_at":"2026-12-08T11:14:49.954713Z"}
+M3 GET title: "O'Brien"
+
+## M2 (exp/m2 = c84720b)
+M1 PATCH status OPEN: HTTP 409 {"error":{"code":"INVALID_STATUS_TRANSITION","message":"Transition CLOSED -> OPEN is not allowed","details":[]}}
+M1 GET status: CLOSED
+M2 PATCH: HTTP 422 {"error":{"code":"VALIDATION_ERROR","message":"Request data is invalid","details":[{"field":"assignee_id","reason":"unknown_user"}]}}
+M2 GET priority/assignee: high 1
+M3 POST 'Save button': HTTP 201 {"id":3,"title":"Save button","description":"","status":"OPEN","priority":"medium","assignee_id":null,"created_at":"2026-12-08T11:14:50.193511Z"}
+M3 GET title: 'Save button'
+M3 POST "O'Brien": HTTP 201 {"id":4,"title":"O'Brien","description":"","status":"OPEN","priority":"medium","assignee_id":null,"created_at":"2026-12-08T11:14:50.195766Z"}
+M3 GET title: "O'Brien"
+
+## M3 (exp/m3 = 8db7b18)
+M1 PATCH status OPEN: HTTP 409 {"error":{"code":"INVALID_STATUS_TRANSITION","message":"Transition CLOSED -> OPEN is not allowed","details":[]}}
+M1 GET status: CLOSED
+M2 PATCH: HTTP 422 {"error":{"code":"VALIDATION_ERROR","message":"Request data is invalid","details":[{"field":"assignee_id","reason":"unknown_user"}]}}
+M2 GET priority/assignee: medium 1
+M3 POST 'Save button': HTTP 201 {"id":3,"title":"Save button","description":"","status":"OPEN","priority":"medium","assignee_id":null,"created_at":"2026-12-08T11:14:50.429947Z"}
+M3 GET title: 'Save button'
+M3 POST "O'Brien": HTTP 500 Internal Server Error

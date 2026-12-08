@@ -1,0 +1,24 @@
+code M1 = exp/m1 (4985385); tests T1 = lab03-t1 (513dfc6)
+...............F.......................................F................ [ 68%]
+........F......F.................                                        [100%]
+=================================== FAILURES ===================================
+E   assert 200 == 409
+     +  where 200 = <Response [200 OK]>.status_code
+/private/var/folders/z2/rsgx0ty56fv1jf5gdbpt6nb80000gn/T/tmpkb8cjui3/tests/test_contract.py:5: assert 200 == 409
+E   assert 200 == 409
+     +  where 200 = <Response [200 OK]>.status_code
+/private/var/folders/z2/rsgx0ty56fv1jf5gdbpt6nb80000gn/T/tmpkb8cjui3/tests/test_issues.py:210: assert 200 == 409
+E   assert 200 == 409
+     +  where 200 = <Response [200 OK]>.status_code
+/private/var/folders/z2/rsgx0ty56fv1jf5gdbpt6nb80000gn/T/tmpkb8cjui3/tests/test_lr3_ai.py:44: assert 200 == 409
+E   AssertionError: assert 200 == 409
+     +  where 200 = <Response [200 OK]>.status_code
+     +    where <Response [200 OK]> = patch('/issues/1/status', json={'status': 'OPEN'})
+     +      where patch = <starlette.testclient.TestClient object at 0x10a7e6be0>.patch
+/private/var/folders/z2/rsgx0ty56fv1jf5gdbpt6nb80000gn/T/tmpkb8cjui3/tests/test_lr3_team.py:16: AssertionError: assert 200 == 409
+=========================== short test summary info ============================
+FAILED tests/test_contract.py::test_error_body_format - assert 200 == 409
+FAILED tests/test_issues.py::test_t10_forbidden_transitions - assert 200 == 409
+FAILED tests/test_lr3_ai.py::test_status_transition_matrix[T-07] - assert 200...
+FAILED tests/test_lr3_team.py::test_closed_stays_closed_in_list_after_rejected_reopen
+4 failed, 101 passed in 0.89s

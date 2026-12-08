@@ -1,0 +1,18 @@
+code M3 = exp/m3 (8db7b18); tests T1 = lab03-t1 (513dfc6)
+........................................................................ [ 68%]
+............F...FFF..............                                        [100%]
+=================================== FAILURES ===================================
+E   sqlite3.OperationalError: near "Brien": syntax error
+/private/var/folders/z2/rsgx0ty56fv1jf5gdbpt6nb80000gn/T/tmptqfmb4k7/app/services.py:45: sqlite3.OperationalError: near "Brien": syntax error
+E   sqlite3.OperationalError: near "s": syntax error
+/private/var/folders/z2/rsgx0ty56fv1jf5gdbpt6nb80000gn/T/tmptqfmb4k7/app/services.py:45: sqlite3.OperationalError: near "s": syntax error
+E   sqlite3.OperationalError: near "Artagnan": syntax error
+/private/var/folders/z2/rsgx0ty56fv1jf5gdbpt6nb80000gn/T/tmptqfmb4k7/app/services.py:45: sqlite3.OperationalError: near "Artagnan": syntax error
+E   sqlite3.OperationalError: 1 values for 4 columns
+/private/var/folders/z2/rsgx0ty56fv1jf5gdbpt6nb80000gn/T/tmptqfmb4k7/app/services.py:45: sqlite3.OperationalError: 1 values for 4 columns
+=========================== short test summary info ============================
+FAILED tests/test_lr3_ai.py::test_title_exact_round_trip[O'Brien] - sqlite3.O...
+FAILED tests/test_lr3_team.py::test_quotes_preserved_on_create_patch_and_list[It's "quoted"-O'Brien's laptop; -- not a comment]
+FAILED tests/test_lr3_team.py::test_quotes_preserved_on_create_patch_and_list[D'Artagnan-\u0406\u043c'\u044f \u0437 \u0430\u043f\u043e\u0441\u0442\u0440\u043e\u0444\u043e\u043c: \u043f'\u044f\u0442\u044c]
+FAILED tests/test_lr3_team.py::test_sql_like_title_is_stored_as_text - sqlite...
+4 failed, 101 passed in 0.72s

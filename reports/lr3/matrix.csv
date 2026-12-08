@@ -1,0 +1,9 @@
+code,code_sha,tests,tests_sha,summary,detected,failed
+R0,c57307d,T0,c57307d,82 passed in 0.52s,ні,
+R0,c57307d,T1,513dfc6,105 passed in 0.81s,ні,
+M1,4985385,T0,c57307d,"2 failed, 80 passed in 0.53s",так,test_contract::test_error_body_format | assert 200 == 409 ; test_issues::test_t10_forbidden_transitions | assert 200 == 409
+M1,4985385,T1,513dfc6,"4 failed, 101 passed in 0.89s",так,test_contract::test_error_body_format | assert 200 == 409 ; test_issues::test_t10_forbidden_transitions | assert 200 == 409 ; test_lr3_ai::test_status_transition_matrix[T-07] | assert 200 == 409 ; test_lr3_team::test_closed_stays_closed_in_list_after_rejected_reopen | AssertionError: assert 200 == 409
+M2,c84720b,T0,c57307d,82 passed in 0.54s,ні,
+M2,c84720b,T1,513dfc6,"2 failed, 103 passed in 0.75s",так,"test_lr3_ai::test_patch_atomicity_priority_and_unknown_assignee | AssertionError: assert ('high', 1) == ('medium', 1) ; test_lr3_team::test_rejected_patch_keeps_all_fields[unknown-assignee] | AssertionError: assert {'id': 1, 'ti...: 'OPEN', ...} == {'id': 1, 'ti...: 'OPEN', ...}"
+M3,8db7b18,T0,c57307d,82 passed in 0.62s,ні,
+M3,8db7b18,T1,513dfc6,"4 failed, 101 passed in 0.72s",так,"test_lr3_ai::test_title_exact_round_trip[O'Brien] | sqlite3.OperationalError: near ""Brien"": syntax error ; test_lr3_team::test_quotes_preserved_on_create_patch_and_list[It's ""quoted""-O'Brien's laptop; -- not a comment] | sqlite3.OperationalError: near ""s"": syntax error ; test_lr3_team::test_quotes_preserved_on_create_patch_and_list[D'Artagnan-\u0406\u043c'\u044f \u0437 \u0430\u043f\u043e\u0441\u0442\u0440\u043e\u0444\u043e\u043c: \u043f'\u044f\u0442\u044c] | sqlite3.OperationalError: near ""Artagnan"": syntax error ; test_lr3_team::test_sql_like_title_is_stored_as_text | sqlite3.OperationalError: 1 values for 4 columns"
