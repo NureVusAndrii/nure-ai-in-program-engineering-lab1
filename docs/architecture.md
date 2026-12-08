@@ -20,7 +20,7 @@ flowchart LR
 | API boundary (`app/api.py`, `app/schemas.py`) | Перевіряє форму входу: типи, обов'язковість, enum, межі, невідомі поля, порожній PATCH (R-05); перетворює результати й доменні винятки на HTTP-відповіді за `api-contract.md` §2 | Не знає переходів статусів і правил закритої заявки |
 | Application Service (`app/service.py`) | Бізнес-правила: переходи §7, заборона редагування CLOSED §7.1, семантика PATCH §8, фільтрація AND, перевірка існування заявки; керує транзакцією | Не формує HTTP-коди, не виконує SQL напряму |
 | SQLite Storage (`app/storage.py`) | Створення схеми, початкове заповнення користувачів, CRUD, `ORDER BY created_at, id`, зовнішні ключі, транзакції | Не містить бізнес-правил |
-| IssueAdvisor (порт ЛР4, `app/advisor.py`) | Інтерфейс `recommend(title, description) -> Recommendation`; у ЛР1–ЛР3 лише `NullAdvisor` | Не записує дані заявки (ADR-02) |
+| IssueAdvisor (порт ЛР4) → фактично `app/triage.py` (`TriageService`), `app/rules.py`, `app/providers.py` | `POST /issues/{id}/triage`: правила, пошук карток, виклик провайдера (`TextProvider.generate`), перевірка відповіді, fallback; режими `basic` / `agent` | Не записує дані заявки (ADR-02); провайдер не читає файли й БД |
 
 **Потік зміни статусу.** API перевіряє `{"status"}` → Service відкриває транзакцію
 `BEGIN IMMEDIATE`, читає заявку (немає → 404), перевіряє пару за матрицею T-01–T-09
@@ -96,6 +96,12 @@ CREATE INDEX idx_comments_issue ON comments(issue_id, created_at, id);
 > `app/database.py` = SQLite Storage, `app/errors.py` = доменні винятки й формат помилок,
 > `app/main.py` = `create_app(db_path)`. Порт `IssueAdvisor` (ADR-02) не створювався: у ЛР2 FR-08
 > не реалізується, а порожня абстракція не потрібна; його буде додано в ЛР4. Правила §1–§2 не змінювалися.
+>
+> **ЛР4.** Порт реалізовано як `TriageService` (`app/triage.py`): він отримує назву й опис уже
+> знайденої заявки від маршруту, а `NullAdvisor` замінено режимом `TRIAGE_PROVIDER=disabled`
+> (правила без виклику моделі, типовий режим, NFR-05). Провайдер — будь-який об'єкт із
+> `generate(prompt, schema) -> str`: `MockLLM` (тести, демонстрація) або `OllamaProvider`.
+> Схема рішень агента — `docs/lab-04.md` §4.
 
 ```text
 app/main.py        створення FastAPI, підключення маршрутів і обробників помилок
