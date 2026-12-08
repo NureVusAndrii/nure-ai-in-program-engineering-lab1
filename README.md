@@ -4,7 +4,7 @@
 Команда ПЗПІ-23-7: Гарнат А. С., Лівшиць Л. С., Вус А. М., Куликов О. В., Макаров Д. В.
 
 Специфікація (ЛР1) — `docs/requirements.md`, `docs/api-contract.md`, `docs/architecture.md`.
-Звіти: ЛР2 — `docs/lab-02.md`, ЛР3 — `docs/lab-03.md`.
+Звіти: ЛР2 — `docs/lab-02.md`, ЛР3 — `docs/lab-03.md`, ЛР4 — `docs/lab-04.md`.
 
 ## Вимоги
 
@@ -62,6 +62,40 @@ python scripts/lr3_matrix.py timing    # час повного прогону T0
 Мутації й виправлення лежать у гілках `exp/m1`, `exp/m2`, `exp/m3`, `exp/m1-fix`, `exp/m3-fix` (від `lab02-implemented`),
 у `main` не зливаються. Скрипт експортує `app/` і `tests/` потрібних комітів у тимчасову теку, робоча копія не змінюється.
 
+## ЛР4: порада для заявки (FR-08) без мережі
+
+Маршрут `POST /issues/{id}/triage` не змінює заявку й коментарі; рішення ухвалює людина
+(`needs_review=true`), пріоритет змінюють звичайним `PATCH /issues/{id}`.
+
+| Змінна | Значення | Що робить |
+|---|---|---|
+| `TRIAGE_PROVIDER` | `disabled` (типово) | правила, без виклику моделі; `error_code=disabled` |
+| | `mock` + `TRIAGE_MOCK_FILE=<json>` | тестовий двійник: JSON-масив відповідей; `"TIMEOUT"`, `"UNAVAILABLE"` — збої |
+| | `llm` + `OLLAMA_MODEL`, `OLLAMA_URL` | локальна Ollama `/api/generate` (8 с, без повторів); ключів не потрібно |
+| `TRIAGE_MODE` | `basic` (типово) / `agent` | один запит із двома картками / агент: `finish` або `lookup_card` → `finish`, ≤ 2 виклики |
+
+```bash
+python -m pytest -q                                  # T1 з ЛР3 + тести ЛР4 (tests/test_triage_*.py)
+python scripts/evaluate_triage.py --data data/triage-test.jsonl --run-id test-rules-v2
+python scripts/lr4_experiments.py                    # A1–A4, базовий vs агент, 5 підсумків
+bash scripts/demo_triage.sh                          # uvicorn: disabled, mock basic, mock agent
+TRIAGE_PROVIDER=mock TRIAGE_MODE=agent TRIAGE_MOCK_FILE=mock.json \
+  python -m uvicorn app.main:create_app --factory --host 127.0.0.1   # агентний режим вручну
+```
+
+**Правила класифікатора** (`app/rules.py`, версія `rules-v2`; повний опис — `docs/requirements.md` §5.1).
+Текст = назва + опис у нижньому регістрі, слова порівнюються за початком.
+Категорія: перший набір зі збігом у порядку `account` (вхід, пароль, сесія, обліковий запис, доступ,
+дозвіл, розмежування) → `backend` (сервер, API, база, SQL, збереження, запис, 500) → `frontend`
+(інтерфейс, верстка, кнопка, форма, іконка, екран, колір, рамка, макет), інакше `other`.
+Пріоритет: `high`, якщо є «втрат…», «обхідного шляху немає», «без обхідного шляху», «альтернативи немає»,
+«розмежування доступу», «чужі приватні»; інакше `low`, якщо «працюють», «застосунок працює»,
+«збоїв немає», «несправностей немає», «не порушен…», «просимо додати», «хотілося б», «побажан…»;
+інакше `medium` (частково працює, є обхідний шлях або бракує відомостей). `summary` — опис цілими
+реченнями до 160 символів. Картки категорій із ключовими словами — `data/category_cards.json`;
+пошук обирає до двох карток з найбільшим балом (рівні — у порядку account, backend, frontend, other),
+без збігів — `C-OTHER`.
+
 ## Приклад роботи з API
 
 ```bash
@@ -89,7 +123,7 @@ curl -s 'localhost:8000/issues?status=OPEN&priority=high'
 | POST /issues/{id}/comments | додати коментар |
 | GET /issues/{id}/comments | коментарі заявки |
 
-FR-08 (рекомендація AI) буде реалізовано в ЛР4.
+| POST /issues/{id}/triage | порада: категорія, пріоритет, підсумок (FR-08, ЛР4) |
 
 ## Skill для AI-агентів
 
