@@ -9,14 +9,17 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-RULES_VERSION = "rules-v1"
+RULES_VERSION = "rules-v2"
 CARDS_PATH = Path(__file__).resolve().parents[1] / "data" / "category_cards.json"
 CATEGORY_ORDER = ("account", "backend", "frontend", "other")  # також порядок за рівних балів
 
-# Категорія: перший набір, у якому знайдено хоч одне слово (підрядок у тексті).
+# Категорія: перший набір, у якому є слово, що ПОЧИНАЄТЬСЯ з ключового (як у пошуку карток).
 # Порядок важливий: права доступу -> account навіть для API (§5.1).
+# v1 -> v2: збіг підрядка замінено збігом початку слова («доступ» ловив «недоступне»),
+# «прав» прибрано («правильний», «несправностей»), додано «дозвол», «розмежуван».
 CATEGORY_RULES = (
-    ("account", ("вхід", "вход", "ввійти", "увійти", "парол", "сесі", "обліков", "доступ", "прав")),
+    ("account", ("вхід", "вход", "ввійти", "увійти", "парол", "сесі", "обліков", "доступ",
+                 "дозвол", "розмежуван")),
     ("backend", ("сервер", "api", "баз", "sql", "збереж", "запис", "500")),
     ("frontend", ("інтерфейс", "верстк", "кнопк", "форм", "іконк", "екран", "колір", "рамк",
                   "макет")),
@@ -24,8 +27,9 @@ CATEGORY_RULES = (
 # Пріоритет: спершу ознаки high, потім low, інакше medium («бракує відомостей» теж medium).
 HIGH_MARKERS = ("втрат", "обхідного шляху немає", "без обхідного шляху", "альтернативи немає",
                 "розмежування доступу", "чужі приватні")
-LOW_MARKERS = ("працюють", "збоїв немає", "збоїв або блокування немає", "несправностей немає",
-               "не порушен", "просимо додати", "хотілося б", "побажан")
+# v2: додано «застосунок працює» (увесь застосунок, а не окрема функція з обхідним шляхом).
+LOW_MARKERS = ("працюють", "застосунок працює", "збоїв немає", "збоїв або блокування немає",
+               "несправностей немає", "не порушен", "просимо додати", "хотілося б", "побажан")
 SUMMARY_MAX = 160
 
 
@@ -87,8 +91,9 @@ class RuleBasedClassifier:
 
     def classify(self, title: str, description: str) -> dict:
         text = _norm(title, description)
-        category = next((cat for cat, keys in CATEGORY_RULES if any(k in text for k in keys)),
-                        "other")
+        words = _words(text)
+        category = next((cat for cat, keys in CATEGORY_RULES
+                         if any(w.startswith(k) for w in words for k in keys)), "other")
         if any(m in text for m in HIGH_MARKERS):
             priority = "high"
         elif any(m in text for m in LOW_MARKERS):
