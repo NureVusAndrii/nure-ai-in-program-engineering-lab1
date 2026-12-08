@@ -1,0 +1,15 @@
+# Фінальна перевірка ЛР4 на 032f1dd (перед тегом lab04-triage), без мережі
+$ python -m pytest -q
+160 passed in 2.67s
+$ python -m ruff check app tests scripts --select E4,E7,E9,F,I
+All checks passed!
+$ python -m bandit -q -r app
+(порожньо: 0 повідомлень)
+$ python scripts/evaluate_triage.py --data data/triage-test.jsonl --run-id final-check
+  "category_accuracy": "20/20",
+  "priority_accuracy": "20/20",
+  "both_accuracy": "20/20",
+  "hit_at_2": "20/20",
+  "fallback_share": "20/20",
+$ git grep -nIiE "(api[_-]?key|secret|password|token)[[:space:]]*[:=]" -- app scripts data
+(порожньо)
