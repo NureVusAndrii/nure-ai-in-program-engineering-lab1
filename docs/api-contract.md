@@ -49,7 +49,7 @@
 | 7 | PATCH /issues/{id}/status | Окрема зміна статусу | 200 | 404, 409, 422 |
 | 8 | POST /issues/{id}/comments | Додати коментар | 201 | 404, 422 |
 | 9 | GET /issues/{id}/comments | Коментарі заявки | 200 | 404, 422 |
-| 10 | POST /issues/{id}/ai-recommendation | Рекомендація AI (ЛР4, поза поточним обсягом) | 200 | 404, 422 |
+| 10 | POST /issues/{id}/triage | Рекомендація категорії, пріоритету й підсумку (FR-08, ЛР4) | 200 | 404, 422 |
 
 ### GET /health
 
@@ -230,8 +230,34 @@ Query: `status` ∈ {`OPEN`, `IN_PROGRESS`, `CLOSED`}, `priority` ∈ {`low`, `m
 [{"id": 1, "issue_id": 1, "author_id": 1, "text": "Reproduced on Firefox", "created_at": "2026-11-05T09:20:11.512900Z"}, {"id": 2, "issue_id": 1, "author_id": 2, "text": "Fix in progress", "created_at": "2026-11-05T09:31:47.100058Z"}]
 ```
 
-### POST /issues/{id}/ai-recommendation
+### POST /issues/{id}/triage
 
-Запланований маршрут ЛР4 (FR-08, US-08, ADR-02); у ЛР2–ЛР3 не реалізується.
-Повертає пропозицію категорії, пріоритету й короткого підсумку; заявку не змінює.
-Склад полів і перелік категорій визначаються в ЛР4.
+FR-08, US-08 (AC-08-01…AC-08-09), ADR-02. У ЛР1 маршрут планувався як `/ai-recommendation`;
+у ЛР4 назву змінено на `/triage` за методичними вказівками ЛР4, зміст той самий.
+Тіло запиту не потрібне. Спочатку сервіс шукає заявку: немає → 404 `ISSUE_NOT_FOUND` до будь-якого
+виклику провайдера. Для наявної заявки завжди 200. Заявку й коментарі маршрут не змінює.
+
+| Поле відповіді | Значення |
+|---|---|
+| `issue_id` | ідентифікатор заявки |
+| `suggestion` | об'єкт `Suggestion`: `category` ∈ {`frontend`, `backend`, `account`, `other`}, `priority` ∈ {`low`, `medium`, `high`}, `summary` — рядок 1–160 символів після обрізання пробілів |
+| `source` | джерело фінальної поради: `llm`, `mock` або `rule_based` |
+| `fallback_used`, `error_code` | `false` і `null` за успіху провайдера; інакше `true` і `disabled`, `timeout`, `invalid_output` або `unavailable` |
+| `needs_review` | завжди `true`: рішення ухвалює людина |
+| `retrieved_card_ids` | ID карток, тексти яких справді передано провайдеру; `[]`, якщо не передано нічого |
+| `latency_ms` | виміряний час обробки, ціле ≥ 0 |
+
+Відповідь провайдера перевіряється так: розмір ≤ 4096 байтів UTF-8 (до розбору), потім
+`Suggestion.model_validate_json` у строгому режимі з `extra="forbid"`. Режим провайдера
+(`TRIAGE_PROVIDER` = `disabled` | `mock` | `llm`) і алгоритм (`TRIAGE_MODE` = `basic` | `agent`)
+задаються під час запуску застосунку; за замовчуванням `disabled` і `basic` (NFR-05).
+
+Запит: `POST /issues/1/triage` (заявка D01, `provider=disabled`). Відповідь `200 OK`:
+```json
+{"issue_id": 1, "suggestion": {"category": "frontend", "priority": "low", "summary": "Після кліку на кнопку Help іконка зміщується на один піксель; усі дії працюють."}, "source": "rule_based", "fallback_used": true, "error_code": "disabled", "needs_review": true, "retrieved_card_ids": [], "latency_ms": 1}
+```
+
+Запит: `POST /issues/999/triage`. Відповідь `404 Not Found`:
+```json
+{"error": {"code": "ISSUE_NOT_FOUND", "message": "Issue 999 not found", "details": []}}
+```
