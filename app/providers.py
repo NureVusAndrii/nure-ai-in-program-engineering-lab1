@@ -73,8 +73,8 @@ class OllamaProvider:
             f"{self.url}/api/generate", data=json.dumps(body).encode("utf-8"),
             headers={"Content-Type": "application/json"}, method="POST",
         )
-        try:
-            with urllib.request.urlopen(req, timeout=self.timeout) as resp:  # nosec B310: лише http(s) з конфігурації
+        try:  # URL задає лише конфігурація застосунку (OLLAMA_URL), не дані заявки
+            with urllib.request.urlopen(req, timeout=self.timeout) as resp:  # nosec B310
                 payload = json.loads(resp.read().decode("utf-8"))
         except (TimeoutError, socket.timeout) as exc:
             raise TimeoutError("model timeout") from exc
