@@ -4,7 +4,7 @@
 Команда ПЗПІ-23-7: Гарнат А. С., Лівшиць Л. С., Вус А. М., Куликов О. В., Макаров Д. В.
 
 Специфікація (ЛР1) — `docs/requirements.md`, `docs/api-contract.md`, `docs/architecture.md`.
-Звіт ЛР2 — `docs/lab-02.md`.
+Звіти: ЛР2 — `docs/lab-02.md`, ЛР3 — `docs/lab-03.md`.
 
 ## Вимоги
 
@@ -45,6 +45,22 @@ python -m ruff check app tests --select E4,E7,E9,F,I
 
 Кожен тест працює з окремою тимчасовою базою (`tmp_path`); фікстура в `tests/conftest.py`
 перевіряє, що `data/issues.db` після прогону не змінився (NFR-03).
+
+## ЛР3: покриття, Bandit, мутації
+
+```bash
+mkdir -p reports/lr3
+python -m pytest --cov=app --cov-branch --cov-report=term-missing --cov-report=json:reports/lr3/coverage-t1.json
+python -m bandit -r app -f json -o reports/lr3/bandit-r0.json
+python scripts/lr3_matrix.py control   # контрольні запити R0, M1–M3
+python scripts/lr3_matrix.py matrix    # T0/T1 × R0/M1–M3 -> reports/lr3/matrix.csv, runs/
+python scripts/lr3_matrix.py fixes     # fail -> fix -> pass для M1 і M3, патчі в reports/lr3/patches/
+python scripts/lr3_matrix.py bandit    # Bandit для M3 і виправленої M3
+python scripts/lr3_matrix.py timing    # час повного прогону T0 і T1 на R0
+```
+
+Мутації й виправлення лежать у гілках `exp/m1`, `exp/m2`, `exp/m3`, `exp/m1-fix`, `exp/m3-fix` (від `lab02-implemented`),
+у `main` не зливаються. Скрипт експортує `app/` і `tests/` потрібних комітів у тимчасову теку, робоча копія не змінюється.
 
 ## Приклад роботи з API
 
