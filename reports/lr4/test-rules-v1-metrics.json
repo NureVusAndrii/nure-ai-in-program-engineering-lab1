@@ -1,0 +1,58 @@
+{
+  "run_id": "test-rules-v1",
+  "data": "triage-test.jsonl",
+  "n": 20,
+  "provider": "disabled",
+  "rules_version": "rules-v1",
+  "code_rev": "10e20a0",
+  "category_accuracy": "15/20",
+  "priority_accuracy": "19/20",
+  "both_accuracy": "15/20",
+  "hit_at_2": "20/20",
+  "schema_valid_share": "N/A",
+  "fallback_share": "20/20",
+  "latency_ms": {
+    "median": 0.0,
+    "max": 0,
+    "n": 20
+  },
+  "llm_quality": "N/A",
+  "errors": [
+    {
+      "id": "TRI-06",
+      "expected_category": "backend",
+      "expected_priority": "high",
+      "category": "account",
+      "priority": "high"
+    },
+    {
+      "id": "TRI-14",
+      "expected_category": "account",
+      "expected_priority": "medium",
+      "category": "other",
+      "priority": "medium"
+    },
+    {
+      "id": "TRI-16",
+      "expected_category": "other",
+      "expected_priority": "low",
+      "category": "account",
+      "priority": "medium"
+    },
+    {
+      "id": "TRI-17",
+      "expected_category": "other",
+      "expected_priority": "low",
+      "category": "account",
+      "priority": "low"
+    },
+    {
+      "id": "TRI-19",
+      "expected_category": "other",
+      "expected_priority": "high",
+      "category": "account",
+      "priority": "high"
+    }
+  ],
+  "hit_misses": []
+}
