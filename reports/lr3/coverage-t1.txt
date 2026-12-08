@@ -1,0 +1,16 @@
+# T1 на R0 (код app/ = lab02-implemented, тести = lab03-t1)
+$ python -m pytest --cov=app --cov-branch --cov-report=term-missing --cov-report=json:reports/lr3/coverage-t1.json
+
+Name              Stmts   Miss Branch BrPart  Cover   Missing
+-------------------------------------------------------------
+app/__init__.py       0      0      0      0   100%
+app/database.py      20      0      0      0   100%
+app/errors.py        45      0      8      1    98%   59->58
+app/main.py          13      0      0      0   100%
+app/routes.py        35      0      0      0   100%
+app/schemas.py       38      0      4      0   100%
+app/services.py     112      0     20      3    98%   96->98, 121->123, 142->144
+-------------------------------------------------------------
+TOTAL               263      0     32      4    99%
+Coverage JSON written to file reports/lr3/coverage-t1.json
+105 passed in 1.04s
