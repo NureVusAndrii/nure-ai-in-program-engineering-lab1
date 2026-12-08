@@ -37,3 +37,14 @@ def test_quotes_preserved_on_create_patch_and_list(client, title, description):
     r = client.patch(f"/issues/{iid}", json={"title": title + " v2"})
     assert r.status_code == 200
     assert client.get(f"/issues/{iid}").json()["title"] == title + " v2"
+
+
+def test_sql_like_title_is_stored_as_text(client, make_issue):
+    """Макаров Д. В. Межа довіри (§5 методички ЛР3): текст, схожий на SQL, — це лише
+    дані. Назва зберігається дослівно, інші заявки й таблиця на місці."""
+    first = make_issue(title="Login fails")
+    title = "x'); DROP TABLE issues; --"
+    r = client.post("/issues", json={"title": title})
+    assert r.status_code == 201
+    assert client.get(f"/issues/{r.json()['id']}").json()["title"] == title
+    assert [i["id"] for i in client.get("/issues").json()] == [first["id"], r.json()["id"]]
