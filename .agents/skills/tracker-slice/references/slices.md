@@ -33,6 +33,15 @@
 - Критерії: RQ §5 — US-02 (AC-02-02…AC-02-05)
 - Сценарії: T04, T05, T06
 
+## E. Рекомендація FR-08 (ЛР4)
+- Код (app/): triage.py, rules.py, providers.py; у routes.py лише маршрут POST /issues/{id}/triage
+- Дані: data/category_cards.json — лише читати; data/triage-*.jsonl у тести не копіювати
+- Тести (tests/): test_triage_*.py; фікстури triage_app, create_with_comment, snapshot з conftest.py
+- Читати: API — POST /issues/{id}/triage; RQ §5 US-08, §5.1 (категорії й пріоритети)
+- Критерії: RQ §5 — US-08 (AC-08-01…AC-08-09)
+- Перевірки: лише MockLLM (новий на кожен тест), без мережі й реальної моделі; у кожному тесті
+  заявку й коментарі читати до і після виклику (AC-08-06); код сервісу не обирає гілку за ID заявки
+
 ## Сценарії T01–T14 (методичні вказівки ЛР2, розділ 5)
 
 | ID | Перевірка | Зріз |
