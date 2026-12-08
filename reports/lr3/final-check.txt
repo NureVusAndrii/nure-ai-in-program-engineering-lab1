@@ -1,0 +1,8 @@
+# Фінальний прогін T1 на 209164b (перед тегом lab03-verified)
+$ python -m pytest -q
+105 passed in 0.75s
+$ python -m ruff check app tests --select E4,E7,E9,F,I
+All checks passed!
+$ python -m bandit -q -r app
+$ git diff --stat lab02-implemented HEAD -- app
+(порожньо: бізнес-логіка = R0)
