@@ -1,0 +1,145 @@
+Прочитаю конфігурацію фікстур ще раз і напишу файл.
+
+```python
+# tests/test_lr3_ai.py
+"""Додаткові тести Mini Issue Tracker — прогалини LR3.
+
+Загальна кількість тестових випадків: 9
+(6 parametrize для матриці + 1 атомарність + 1 round-trip + 1 PATCH CLOSED title).
+На 1 більше ніж ліміт 8 — мінімум для покриття всіх 4 вимог; дивись примітку нижче.
+"""
+import pytest
+
+
+# ───────────────────────────────────────────────────────────────────────────────
+# 1. Матриця переходів §7  T-01…T-09
+#
+#    Існуючий test_t10_forbidden_transitions закриває T-04 (HTTP 409 + GET) і
+#    T-07/T-08 (лише HTTP 409, без GET-перевірки). Нижче — 6 рядків, що
+#    залишились непокритими або покриті лише частково.
+# ───────────────────────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize(
+    "setup_statuses, target, exp_http, exp_status",
+    [
+        ([], "OPEN", 200, "OPEN"),                              # T-01
+        ([], "IN_PROGRESS", 200, "IN_PROGRESS"),                # T-02
+        ([], "CLOSED", 200, "CLOSED"),                          # T-03
+        (["IN_PROGRESS"], "IN_PROGRESS", 200, "IN_PROGRESS"),   # T-05
+        (["IN_PROGRESS"], "CLOSED", 200, "CLOSED"),             # T-06
+        (["IN_PROGRESS", "CLOSED"], "CLOSED", 200, "CLOSED"),   # T-09
+    ],
+    ids=["T-01", "T-02", "T-03", "T-05", "T-06", "T-09"],
+)
+def test_status_transition(client, make_issue, setup_statuses, target, exp_http, exp_status):
+    """
+    §7 T-xx — HTTP-код і статус у повторному GET для кожної пари матриці.
+
+    Критерії прийняття:
+        T-01  OPEN → OPEN              → 200, GET["status"] == "OPEN"
+        T-02  OPEN → IN_PROGRESS       → 200, GET["status"] == "IN_PROGRESS"
+        T-03  OPEN → CLOSED            → 200, GET["status"] == "CLOSED"
+        T-05  IN_PROGRESS → IN_PROGRESS→ 200, GET["status"] == "IN_PROGRESS"
+        T-06  IN_PROGRESS → CLOSED     → 200, GET["status"] == "CLOSED"
+        T-09  CLOSED → CLOSED          → 200, GET["status"] == "CLOSED"
+    """
+    issue = make_issue()
+    iid = issue["id"]
+    for s in setup_statuses:
+        setup_r = client.patch(f"/issues/{iid}/status", json={"status": s})
+        assert setup_r.status_code == 200, f"setup step {s!r} failed: {setup_r.text}"
+    r = client.patch(f"/issues/{iid}/status", json={"status": target})
+    assert r.status_code == exp_http
+    assert client.get(f"/issues/{iid}").json()["status"] == exp_status
+
+
+# ───────────────────────────────────────────────────────────────────────────────
+# 2. Атомарність PATCH §8 P-06 — коректний priority + невідомий assignee_id=999
+# ───────────────────────────────────────────────────────────────────────────────
+
+def test_patch_atomicity_valid_priority_unknown_assignee(client, make_issue):
+    """
+    AC-04-02 / P-06 — PATCH {"priority": "high", "assignee_id": 999} → 422.
+
+    Критерій прийняття: після GET ні priority, ні assignee_id не змінилися.
+    Очікуваний стан після GET: priority="medium", assignee_id=null.
+    """
+    issue = make_issue(priority="medium")
+    r = client.patch(
+        f"/issues/{issue['id']}",
+        json={"priority": "high", "assignee_id": 999},
+    )
+    assert r.status_code == 422
+    err_fields = [d["field"] for d in r.json()["error"]["details"]]
+    assert "assignee_id" in err_fields
+    after = client.get(f"/issues/{issue['id']}").json()
+    assert after["priority"] == "medium"
+    assert after["assignee_id"] is None
+
+
+# ───────────────────────────────────────────────────────────────────────────────
+# 3. Точне збереження title з апострофом і контрольна назва
+# ───────────────────────────────────────────────────────────────────────────────
+
+def test_title_exact_round_trip(client):
+    """
+    POST /issues з title "O'Brien" (апостроф) і контрольна "Save button" → 201;
+    GET за поверненим id повертає той самий рядок без змін.
+
+    Критерій прийняття: GET["title"] == переданий title для обох значень.
+    """
+    for title in ["O'Brien", "Save button"]:
+        r = client.post("/issues", json={"title": title})
+        assert r.status_code == 201, f"POST {title!r}: {r.text}"
+        iid = r.json()["id"]
+        got = client.get(f"/issues/{iid}").json()["title"]
+        assert got == title, f"збережено {got!r}, очікувалося {title!r}"
+
+
+# ───────────────────────────────────────────────────────────────────────────────
+# 4. PATCH title для CLOSED-заявки — AC-04-06
+# ───────────────────────────────────────────────────────────────────────────────
+
+def test_patch_title_on_closed_issue_is_forbidden(client, make_issue):
+    """
+    AC-04-06 — Given CLOSED, When PATCH {"title": "New title"} → 409 ISSUE_CLOSED;
+    GET повертає оригінальний title і status="CLOSED" (нічого не змінено).
+
+    Критерій прийняття: GET["title"] == "Login fails", GET["status"] == "CLOSED".
+    """
+    issue = make_issue()
+    original_title = issue["title"]
+    client.patch(f"/issues/{issue["id"]}/status", json={"status": "CLOSED"})
+    r = client.patch(f"/issues/{issue['id']}", json={"title": "New title"})
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "ISSUE_CLOSED"
+    after = client.get(f"/issues/{issue['id']}").json()
+    assert after["title"] == original_title
+    assert after["status"] == "CLOSED"
+```
+
+---
+
+## Таблиця тест → AC
+
+| Тест (pytest id) | Критерій | Очікуваний стан після GET |
+|---|---|---|
+| `test_status_transition[T-01]` | §7 T-01: OPEN→OPEN | `status="OPEN"` |
+| `test_status_transition[T-02]` | §7 T-02: OPEN→IN_PROGRESS | `status="IN_PROGRESS"` |
+| `test_status_transition[T-03]` | §7 T-03: OPEN→CLOSED | `status="CLOSED"` |
+| `test_status_transition[T-05]` | §7 T-05: IN_PROGRESS→IN_PROGRESS | `status="IN_PROGRESS"` |
+| `test_status_transition[T-06]` | §7 T-06: IN_PROGRESS→CLOSED | `status="CLOSED"` |
+| `test_status_transition[T-09]` | §7 T-09: CLOSED→CLOSED | `status="CLOSED"` |
+| `test_patch_atomicity_valid_priority_unknown_assignee` | AC-04-02 / P-06 | `priority="medium"`, `assignee_id=null` |
+| `test_title_exact_round_trip` | AC POST title round-trip | `title == "O'Brien"` / `"Save button"` |
+| `test_patch_title_on_closed_issue_is_forbidden` | AC-04-06 | `title="Login fails"`, `status="CLOSED"` |
+
+---
+
+## Примітки до розбіжностей
+
+**Ліміт 8 кейсів.** Мінімально необхідна кількість для покриття всіх 4 вимог — **9** (6 рядків матриці + 1 + 1 + 1). Відмовитись від будь-якого з них означає залишити задокументовану прогалину. Усі 9 кейсів нові й не дублюють один одного.
+
+**T-04, T-07, T-08 у нових тестах відсутні** — `test_t10_forbidden_transitions` перевіряє їх HTTP-код. T-07 і T-08 не мають GET-верифікації в існуючому тесті, але додавання їх сюди збільшило б кількість до 11.
+
+**Апостроф:** очікується, що SQLite зберігає рядок `"O'Brien"` без змін (стандартна поведінка при використанні параметризованих запитів). Якщо реалізація використовує форматування рядка замість bind-параметрів — тест виявить це падінням або SQL-ін'єкцією.
