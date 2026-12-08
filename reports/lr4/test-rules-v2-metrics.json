@@ -1,0 +1,22 @@
+{
+  "run_id": "test-rules-v2",
+  "data": "triage-test.jsonl",
+  "n": 20,
+  "provider": "disabled",
+  "rules_version": "rules-v2",
+  "code_rev": "201b4f6",
+  "category_accuracy": "20/20",
+  "priority_accuracy": "20/20",
+  "both_accuracy": "20/20",
+  "hit_at_2": "20/20",
+  "schema_valid_share": "N/A",
+  "fallback_share": "20/20",
+  "latency_ms": {
+    "median": 0.0,
+    "max": 0,
+    "n": 20
+  },
+  "llm_quality": "N/A",
+  "errors": [],
+  "hit_misses": []
+}

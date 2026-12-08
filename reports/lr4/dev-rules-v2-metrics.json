@@ -1,0 +1,22 @@
+{
+  "run_id": "dev-rules-v2",
+  "data": "triage-dev.jsonl",
+  "n": 4,
+  "provider": "disabled",
+  "rules_version": "rules-v2",
+  "code_rev": "201b4f6",
+  "category_accuracy": "4/4",
+  "priority_accuracy": "4/4",
+  "both_accuracy": "4/4",
+  "hit_at_2": "4/4",
+  "schema_valid_share": "N/A",
+  "fallback_share": "4/4",
+  "latency_ms": {
+    "median": 0.0,
+    "max": 0,
+    "n": 4
+  },
+  "llm_quality": "N/A",
+  "errors": [],
+  "hit_misses": []
+}
