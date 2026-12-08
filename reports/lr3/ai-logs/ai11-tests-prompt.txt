@@ -1,0 +1,310 @@
+Ти допомагаєш команді розширити набір тестів pytest для навчального REST-сервісу Mini Issue Tracker (FastAPI + SQLite).
+Нижче — фрагменти нашої специфікації ЛР1 (вимоги, правила переходів і PATCH, API-контракт), код фікстур і кілька наявних тестів.
+
+Завдання. Напиши ОДИН новий файл tests/test_lr3_ai.py із тестами pytest для прогалин, які наявні тести перевіряють частково або не перевіряють:
+1) усі 9 пар статусів матриці §7 (T-01…T-09), для кожної — HTTP-код і статус у повторному GET;
+2) атомарність PATCH /issues/{id}: в одному запиті коректний priority і невідомий виконавець assignee_id=999 → 422, а повторний GET показує, що НІ priority, НІ assignee_id не змінилися;
+3) точне збереження допустимої назви з апострофом: POST з title "O'Brien" → 201, GET за повернутим id повертає той самий текст; контрольна назва "Save button";
+4) PATCH коректного title для CLOSED-заявки → 409 ISSUE_CLOSED і повторний GET без змін (AC-04-06).
+Обмеження: загалом не більше восьми нових тестових випадків (параметризований випадок рахується окремо); використовуй лише наші фікстури client і make_issue; змінювати можна лише цей новий файл; наявні тести й код застосунку не змінюй.
+Для кожного нового випадку в docstring вкажи критерій приймання (AC-xx-yy або правило §7 T-xx) і очікувані дані після повторного GET.
+Якщо правильне очікування суперечить поведінці сервісу, яку ти бачиш у коді чи тестах, опиши розбіжність окремо після коду.
+Відповідь: один блок коду Python з повним файлом, потім коротка таблиця «тест → AC».
+
+=== docs/requirements.md (US-04, US-05, US-06) ===
+### US-04 — Часткове редагування (FR-03, FR-07)
+Як учасник команди, я хочу змінювати лише потрібні дані заявки, щоб не перезаписувати решту.
+
+- **AC-04-01** (позитивний). Given заявка з `title = "Login fails"`, `priority = medium`, `assignee_id = null`, When `PATCH` з `{"priority": "high"}`, Then 200; `priority = high`, а `title`, `description`, `assignee_id` і `status` не змінилися.
+- **AC-04-02** (негативний, атомарність). When `PATCH` з `{"priority": "high", "title": "ab"}`, Then 422; `priority` і `title` не змінено.
+- **AC-04-03** (граничний). When `PATCH` з `{}`, Then 422 (`reason = empty_update`).
+- **AC-04-04** (негативний). When `PATCH /issues/{id}` з `{"status": "CLOSED"}`, Then 422 (`unknown_field`); статус не змінено.
+- **AC-04-05** (негативний). When `PATCH` з `{"title": null}`, Then 422 (`null_not_allowed`).
+- **AC-04-06** (негативний). Given заявка CLOSED, When `PATCH` з коректним `{"title": "New title"}`, Then 409 (`ISSUE_CLOSED`); дані без змін.
+- **AC-04-07** (негативний). Given заявки 999 немає, When `PATCH /issues/999` з коректним тілом, Then 404.
+
+### US-05 — Керування статусом (FR-04)
+Як учасник команди, я хочу змінювати статус заявки, щоб відображати її поточний стан.
+
+- **AC-05-01** (позитивний). Given OPEN, When `PATCH /issues/{id}/status` з `IN_PROGRESS`, Then 200 і `status=IN_PROGRESS`.
+- **AC-05-02** (позитивний). Given OPEN, When статус `CLOSED`, Then 200 (закриття без проміжного кроку).
+- **AC-05-03** (позитивний). Given IN_PROGRESS, When статус `CLOSED`, Then 200.
+- **AC-05-04** (негативний). Given CLOSED, When статус `OPEN`, Then 409 (`INVALID_STATUS_TRANSITION`); збережено CLOSED.
+- **AC-05-05** (негативний). Given IN_PROGRESS, When статус `OPEN`, Then 409; збережено IN_PROGRESS.
+- **AC-05-06** (граничний). Given CLOSED, When статус `CLOSED`, Then 200; жодне поле не змінено.
+- **AC-05-07** (негативний). When статус `"DONE"` або `"closed"`, або тіло без `status`, Then 422.
+
+### US-06 — Призначення виконавця (FR-05)
+Як учасник команди, я хочу призначити або зняти виконавця, щоб було видно, хто працює над заявкою.
+
+- **AC-06-01** (позитивний). Given `assignee_id=null`, When `PATCH` з `{"assignee_id": 2}`, Then 200 і `assignee_id=2`.
+- **AC-06-02** (позитивний). Given `assignee_id=2`, When `PATCH` з `{"assignee_id": null}`, Then 200 і `assignee_id=null`.
+- **AC-06-03** (негативний). When `assignee_id` = 3, 0, `"1"` або `true`, Then 422; виконавця не змінено.
+- **AC-06-04** (позитивний). When `GET /users`, Then 200 і `[{"id": 1, "name": "Agent A"}, {"id": 2, "name": "Agent B"}]`.
+
+
+=== docs/requirements.md §7–§8 ===
+## 7. Життєвий цикл заявки
+
+Повна матриця 3 × 3 (рядок — поточний стан, стовпець — запитаний).
+
+| ID | Поточний → запитаний | Результат |
+|---|---|---|
+| T-01 | OPEN → OPEN | стан уже встановлено: успіх без змін |
+| T-02 | OPEN → IN_PROGRESS | дозволено |
+| T-03 | OPEN → CLOSED | дозволено (закриття без проміжного кроку) |
+| T-04 | IN_PROGRESS → OPEN | заборонено (повернення назад) |
+| T-05 | IN_PROGRESS → IN_PROGRESS | стан уже встановлено: успіх без змін |
+| T-06 | IN_PROGRESS → CLOSED | дозволено |
+| T-07 | CLOSED → OPEN | заборонено (закрита заявка фінальна) |
+| T-08 | CLOSED → IN_PROGRESS | заборонено (закрита заявка фінальна) |
+| T-09 | CLOSED → CLOSED | стан уже встановлено: успіх без змін |
+
+```mermaid
+stateDiagram-v2
+    [*] --> OPEN
+    OPEN --> IN_PROGRESS
+    OPEN --> CLOSED
+    IN_PROGRESS --> CLOSED
+    CLOSED --> [*]
+```
+
+Заборонений перехід не змінює жодного поля. Перевірка поточного стану і запис виконуються
+в одній транзакції (§9).
+
+### 7.1. Операції над закритою заявкою
+
+| Операція | Для CLOSED |
+|---|---|
+| Перегляд заявки (`GET /issues/{id}`) | дозволено |
+| Редагування `title`, `description`, `priority`, `assignee_id` | заборонено → ISSUE_CLOSED (D-06) |
+| Зміна статусу на OPEN / IN_PROGRESS | заборонено (T-07, T-08) |
+| Повторне встановлення CLOSED | успіх без змін (T-09) |
+| Додавання й перегляд коментарів | дозволено |
+
+## 8. Правила часткового оновлення (PATCH `/issues/{id}`)
+
+Семантика: JSON merge — відсутній ключ означає «не змінювати», присутній ключ — «встановити
+передане значення», зокрема `null`, якщо поле його допускає.
+
+| ID | Випадок | Приклад тіла | Результат |
+|---|---|---|---|
+| P-01 | Ключ не передано | `{"priority": "high"}` | змінюється лише `priority`; інші поля без змін |
+| P-02 | Зняття призначення | `{"assignee_id": null}` | `assignee_id = null`; якщо вже null — успіх без змін |
+| P-03 | null для поля без null | `{"title": null}` | 422 `null_not_allowed`; нічого не змінено |
+| P-04 | Порожнє тіло | `{}` | 422 `empty_update`; нічого не змінено |
+| P-05 | Невідоме або недозволене поле | `{"status": "CLOSED"}`, `{"id": 5}`, `{"foo": 1}` | 422 `unknown_field`; нічого не змінено |
+| P-06 | Змішані валідні й невалідні зміни | `{"priority": "high", "title": "ab"}` | 422 з переліком усіх помилок; жодну зміну не збережено |
+| P-07 | Значення збігаються з поточними | `{"priority": "medium"}` при `medium` | успіх, дані без змін |
+| P-08 | Заявка CLOSED | `{"priority": "low"}` | ISSUE_CLOSED; нічого не змінено |
+| P-09 | Тіло не є JSON-об'єктом | `[]`, `"x"`, синтаксично некоректний JSON | 422 |
+
+**Атомарність.** Тіло перевіряється повністю до будь-якого запису; збираються всі помилки.
+Запис виконується одним `UPDATE` в одній транзакції SQLite (`BEGIN IMMEDIATE`), у якій
+повторно читається поточний статус; якщо він CLOSED — транзакція відкочується.
+
+
+=== docs/api-contract.md: POST /issues, PATCH /issues/{id}, PATCH /issues/{id}/status ===
+### POST /issues
+
+Тіло: `title` (обов'язкове), `description`, `priority` (необов'язкові). Інші поля → 422 (§6).
+Відповідь — Issue зі `status=OPEN`, `assignee_id=null`.
+
+Запит:
+```json
+{"title": "  Login fails  ", "description": "500 on submit", "priority": "high"}
+```
+
+Відповідь `201 Created`:
+```json
+{"id": 1, "title": "Login fails", "description": "500 on submit", "status": "OPEN", "priority": "high", "assignee_id": null, "created_at": "2026-11-05T09:15:02.481233Z"}
+```
+
+Запит без необов'язкових полів:
+```json
+{"title": "Typo on page"}
+```
+
+Відповідь `201 Created`:
+```json
+{"id": 2, "title": "Typo on page", "description": "", "status": "OPEN", "priority": "medium", "assignee_id": null, "created_at": "2026-11-05T09:16:40.003114Z"}
+```
+
+Помилковий запит:
+```json
+{"title": " ab ", "priority": "High", "status": "CLOSED"}
+```
+
+Відповідь `422 Unprocessable Content`:
+```json
+{"error": {"code": "VALIDATION_ERROR", "message": "Request data is invalid", "details": [{"field": "title", "reason": "length_out_of_range"}, {"field": "priority", "reason": "invalid_enum"}, {"field": "status", "reason": "unknown_field"}]}}
+```
+
+### PATCH /issues/{id}
+
+Тіло: непорожня підмножина `title`, `description`, `priority`, `assignee_id`.
+Семантика відсутнього ключа, `null`, порожнього тіла й атомарності — `requirements.md` §8
+(P-01–P-09). Відповідь — повна актуальна Issue.
+
+Запит:
+```json
+{"priority": "high", "assignee_id": 2}
+```
+
+Відповідь `200 OK`:
+```json
+{"id": 2, "title": "Typo on page", "description": "", "status": "OPEN", "priority": "high", "assignee_id": 2, "created_at": "2026-11-05T09:16:40.003114Z"}
+```
+
+Зняття призначення (P-02):
+```json
+{"assignee_id": null}
+```
+
+Змішані валідні й невалідні зміни (P-06), відповідь `422 Unprocessable Content`:
+```json
+{"error": {"code": "VALIDATION_ERROR", "message": "Request data is invalid", "details": [{"field": "title", "reason": "length_out_of_range"}]}}
+```
+
+Редагування закритої заявки (§7.1), відповідь `409 Conflict`:
+```json
+{"error": {"code": "ISSUE_CLOSED", "message": "Issue 1 is CLOSED and cannot be edited", "details": []}}
+```
+
+### PATCH /issues/{id}/status
+
+Тіло: `status` (обов'язкове, єдине поле). Переходи — `requirements.md` §7 (T-01–T-09).
+Відповідь — повна актуальна Issue; для T-01, T-05, T-09 дані не змінюються.
+
+Запит:
+```json
+{"status": "IN_PROGRESS"}
+```
+
+Відповідь `200 OK`:
+```json
+{"id": 2, "title": "Typo on page", "description": "", "status": "IN_PROGRESS", "priority": "high", "assignee_id": 2, "created_at": "2026-11-05T09:16:40.003114Z"}
+```
+
+Запит до заявки зі статусом CLOSED (T-07):
+```json
+{"status": "OPEN"}
+```
+
+Відповідь `409 Conflict`:
+```json
+{"error": {"code": "INVALID_STATUS_TRANSITION", "message": "Transition CLOSED -> OPEN is not allowed", "details": []}}
+```
+
+Запит зі значенням поза enum, відповідь `422 Unprocessable Content`:
+```json
+{"error": {"code": "VALIDATION_ERROR", "message": "Request data is invalid", "details": [{"field": "status", "reason": "invalid_enum"}]}}
+```
+
+
+=== tests/conftest.py ===
+import hashlib
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+
+WORKING_DB = Path(__file__).resolve().parents[1] / "data" / "issues.db"
+
+
+def _digest(path: Path):
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+
+@pytest.fixture(scope="session", autouse=True)
+def working_db_untouched():
+    """NFR-03: робоча база не створюється і не змінюється під час прогону."""
+    before = _digest(WORKING_DB)
+    yield
+    assert _digest(WORKING_DB) == before
+
+
+@pytest.fixture
+def db_path(tmp_path) -> str:
+    return str(tmp_path / "test.db")
+
+
+@pytest.fixture
+def client(db_path):
+    with TestClient(create_app(db_path)) as c:
+        yield c
+
+
+@pytest.fixture
+def make_issue(client):
+    def _make(**fields):
+        body = {"title": "Login fails", **fields}
+        r = client.post("/issues", json=body)
+        assert r.status_code == 201, r.text
+        return r.json()
+
+    return _make
+
+=== наявні тести (фрагмент tests/test_issues.py) ===
+def test_t07_patch_mixed_valid_invalid_is_atomic(client, make_issue):
+    """AC-04-02: змішані валідні й невалідні поля → 422; жодну зміну не збережено."""
+    issue = make_issue(priority="medium")
+    r = client.patch(f"/issues/{issue['id']}", json={"priority": "high", "title": "ab"})
+    assert r.status_code == 422
+    assert {"field": "title", "reason": "length_out_of_range"} in r.json()["error"]["details"]
+    assert client.get(f"/issues/{issue['id']}").json()["priority"] == "medium"
+    assert client.get(f"/issues/{issue['id']}").json()["title"] == issue["title"]
+
+def test_t10_forbidden_transitions(client, make_issue):
+    """AC-05-04, 05-05: T-04 IN_PROGRESS→OPEN і T-07 CLOSED→OPEN → 409."""
+    issue = make_issue()
+    client.patch(f"/issues/{issue['id']}/status", json={"status": "IN_PROGRESS"})
+    # T-04: IN_PROGRESS → OPEN
+    r = client.patch(f"/issues/{issue['id']}/status", json={"status": "OPEN"})
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "INVALID_STATUS_TRANSITION"
+    assert client.get(f"/issues/{issue['id']}").json()["status"] == "IN_PROGRESS"
+    # T-07: CLOSED → OPEN
+    client.patch(f"/issues/{issue['id']}/status", json={"status": "CLOSED"})
+    r = client.patch(f"/issues/{issue['id']}/status", json={"status": "OPEN"})
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "INVALID_STATUS_TRANSITION"
+    # T-08: CLOSED → IN_PROGRESS
+    r = client.patch(f"/issues/{issue['id']}/status", json={"status": "IN_PROGRESS"})
+    assert r.status_code == 409
+
+def test_patch_closed_issue_409(client, make_issue):
+    """AC-04-06, P-08: редагування CLOSED → 409 ISSUE_CLOSED; дані не змінилися."""
+    issue = make_issue(priority="medium")
+    client.patch(f"/issues/{issue['id']}/status", json={"status": "CLOSED"})
+    r = client.patch(f"/issues/{issue['id']}", json={"priority": "high"})
+    assert r.status_code == 409
+    assert r.json()["error"]["code"] == "ISSUE_CLOSED"
+    assert client.get(f"/issues/{issue['id']}").json()["priority"] == "medium"
+
+
+def test_t08_assign_and_unassign(client, make_issue):
+    """AC-06-01, 06-02: призначити виконавця і зняти (null)."""
+    issue = make_issue()
+    r = client.patch(f"/issues/{issue['id']}", json={"assignee_id": 2})
+    assert r.status_code == 200
+    assert r.json()["assignee_id"] == 2
+    r = client.patch(f"/issues/{issue['id']}", json={"assignee_id": None})
+    assert r.status_code == 200
+    assert r.json()["assignee_id"] is None
+
+
+@pytest.mark.parametrize("bad", [3, 0, "1", True])
+def test_t08_invalid_assignee_422(client, make_issue, bad):
+    """AC-06-03: assignee_id поза {1,2} → 422."""
+    issue = make_issue()
+    client.patch(f"/issues/{issue['id']}", json={"assignee_id": 1})
+    r = client.patch(f"/issues/{issue['id']}", json={"assignee_id": bad})
+    assert r.status_code == 422
+    assert r.json()["error"]["details"][0]["field"] == "assignee_id"
+    assert client.get(f"/issues/{issue['id']}").json()["assignee_id"] == 1
+
+
+# --- Зріз D: фільтри status і priority (T04, T05, T06) ---

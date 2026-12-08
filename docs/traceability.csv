@@ -1,6 +1,6 @@
 requirement,user_story,acceptance_criterion,rule_ref,component,api,slice,test
-FR-01,US-01,AC-01-01,§6,API boundary+IssueService+SQLite Storage,POST /issues,A,tests/test_issues.py::test_t01_create_minimal_body
-FR-01,US-01,AC-01-02,§6,API boundary,POST /issues,A,tests/test_issues.py::test_t02_title_length_after_trim
+FR-01,US-01,AC-01-01,§6,API boundary+IssueService+SQLite Storage,POST /issues,A,tests/test_issues.py::test_t01_create_minimal_body; tests/test_lr3_ai.py::test_title_exact_round_trip; tests/test_lr3_team.py::test_quotes_preserved_on_create_patch_and_list
+FR-01,US-01,AC-01-02,§6,API boundary,POST /issues,A,tests/test_issues.py::test_t02_title_length_after_trim; tests/test_lr3_ai.py::test_title_exact_round_trip
 FR-01;FR-07,US-01,AC-01-03,§6;§9,API boundary,POST /issues,A,tests/test_issues.py::test_t02_title_length_after_trim
 FR-01;FR-07,US-01,AC-01-04,§6,API boundary,POST /issues,A,tests/test_issues.py::test_description_boundaries; test_t01_create_minimal_body
 FR-01;FR-07,US-01,AC-01-05,§6,API boundary,POST /issues,A,tests/test_issues.py::test_create_rejects_server_and_unknown_fields
@@ -14,23 +14,23 @@ FR-02;FR-07,US-02,AC-02-05,§9,API boundary,GET /issues,D,tests/test_issues.py::
 FR-02,US-03,AC-03-01,§6,IssueService,GET /issues/{id},A,tests/test_issues.py::test_t03_list_and_detail_match_created
 FR-02,US-03,AC-03-02,§9,IssueService,GET /issues/{id},A,tests/test_issues.py::test_t03_unknown_id_404
 FR-02;FR-07,US-03,AC-03-03,§9,API boundary,GET /issues/{id},A,tests/test_issues.py::test_non_integer_id_422
-FR-03,US-04,AC-04-01,§8 P-01,IssueService+SQLite Storage,PATCH /issues/{id},B,tests/test_issues.py::test_t07_patch_changes_single_field
-FR-03;FR-07,US-04,AC-04-02,§8 P-06,API boundary+IssueService,PATCH /issues/{id},B,tests/test_issues.py::test_t07_patch_mixed_valid_invalid_is_atomic
+FR-03,US-04,AC-04-01,§8 P-01,IssueService+SQLite Storage,PATCH /issues/{id},B,tests/test_issues.py::test_t07_patch_changes_single_field; tests/test_lr3_team.py::test_quotes_preserved_on_create_patch_and_list
+FR-03;FR-07,US-04,AC-04-02,§8 P-06,API boundary+IssueService,PATCH /issues/{id},B,tests/test_issues.py::test_t07_patch_mixed_valid_invalid_is_atomic; tests/test_lr3_ai.py::test_patch_atomicity_priority_and_unknown_assignee; tests/test_lr3_team.py::test_rejected_patch_keeps_all_fields
 FR-03,US-04,AC-04-03,§8 P-04,API boundary,PATCH /issues/{id},B,tests/test_issues.py::test_t14_patch_empty_body_422
 FR-03,US-04,AC-04-04,§8 P-05,API boundary,PATCH /issues/{id},B,tests/test_issues.py::test_t14_patch_status_field_rejected
 FR-03,US-04,AC-04-05,§8 P-03,API boundary,PATCH /issues/{id},B,tests/test_issues.py::test_t07_null_not_allowed_for_all_non_nullable
-FR-03;FR-04,US-04,AC-04-06,§7.1;§8 P-08,IssueService,PATCH /issues/{id},B,tests/test_issues.py::test_patch_closed_issue_409
+FR-03;FR-04,US-04,AC-04-06,§7.1;§8 P-08,IssueService,PATCH /issues/{id},B,tests/test_issues.py::test_patch_closed_issue_409; tests/test_lr3_ai.py::test_patch_title_on_closed_issue_is_forbidden
 FR-03,US-04,AC-04-07,§9,IssueService,PATCH /issues/{id},B,tests/test_issues.py::test_t07_patch_not_found_404
-FR-04,US-05,AC-05-01,§7 T-02,IssueService,PATCH /issues/{id}/status,B,tests/test_issues.py::test_t09_allowed_transitions
-FR-04,US-05,AC-05-02,§7 T-03,IssueService,PATCH /issues/{id}/status,B,tests/test_issues.py::test_t09_open_to_closed_direct
-FR-04,US-05,AC-05-03,§7 T-06,IssueService,PATCH /issues/{id}/status,B,tests/test_issues.py::test_t09_allowed_transitions
-FR-04,US-05,AC-05-04,§7 T-07,IssueService,PATCH /issues/{id}/status,B,tests/test_issues.py::test_t10_forbidden_transitions
-FR-04,US-05,AC-05-05,§7 T-04,IssueService,PATCH /issues/{id}/status,B,tests/test_issues.py::test_t10_forbidden_transitions
-FR-04,US-05,AC-05-06,§7 T-09,IssueService,PATCH /issues/{id}/status,B,tests/test_issues.py::test_t09_repeat_status_noop
+FR-04,US-05,AC-05-01,§7 T-02,IssueService,PATCH /issues/{id}/status,B,tests/test_issues.py::test_t09_allowed_transitions; tests/test_lr3_ai.py::test_status_transition_matrix[T-02]
+FR-04,US-05,AC-05-02,§7 T-03,IssueService,PATCH /issues/{id}/status,B,tests/test_issues.py::test_t09_open_to_closed_direct; tests/test_lr3_ai.py::test_status_transition_matrix[T-03]
+FR-04,US-05,AC-05-03,§7 T-06,IssueService,PATCH /issues/{id}/status,B,tests/test_issues.py::test_t09_allowed_transitions; tests/test_lr3_ai.py::test_status_transition_matrix[T-06]
+FR-04,US-05,AC-05-04,§7 T-07,IssueService,PATCH /issues/{id}/status,B,tests/test_issues.py::test_t10_forbidden_transitions; tests/test_lr3_ai.py::test_status_transition_matrix[T-07]; tests/test_lr3_team.py::test_closed_stays_closed_in_list_after_rejected_reopen
+FR-04,US-05,AC-05-05,§7 T-04,IssueService,PATCH /issues/{id}/status,B,tests/test_issues.py::test_t10_forbidden_transitions; tests/test_lr3_ai.py::test_status_transition_matrix[T-04]
+FR-04,US-05,AC-05-06,§7 T-09,IssueService,PATCH /issues/{id}/status,B,tests/test_issues.py::test_t09_repeat_status_noop; tests/test_lr3_ai.py::test_status_transition_matrix[T-01|T-05|T-09]
 FR-04;FR-07,US-05,AC-05-07,§6,API boundary,PATCH /issues/{id}/status,B,tests/test_issues.py::test_t09_invalid_status_enum_422; test_t09_status_missing_field_422
 FR-05,US-06,AC-06-01,§6,IssueService,PATCH /issues/{id},B,tests/test_issues.py::test_t08_assign_and_unassign
 FR-05,US-06,AC-06-02,§8 P-02,IssueService,PATCH /issues/{id},B,tests/test_issues.py::test_t08_assign_and_unassign
-FR-05;FR-07,US-06,AC-06-03,§6,API boundary,PATCH /issues/{id},B,tests/test_issues.py::test_t08_invalid_assignee_422
+FR-05;FR-07,US-06,AC-06-03,§6,API boundary,PATCH /issues/{id},B,tests/test_issues.py::test_t08_invalid_assignee_422; tests/test_lr3_ai.py::test_patch_atomicity_priority_and_unknown_assignee; tests/test_lr3_team.py::test_rejected_patch_keeps_all_fields[unknown-assignee]
 FR-05,US-06,AC-06-04,§6,SQLite Storage,GET /users,каркас,tests/test_health.py::test_users_directory
 FR-06,US-07,AC-07-01,§6,IssueService+SQLite Storage,POST /issues/{id}/comments,C,tests/test_comments.py::test_t11_valid_comment_appears_in_list
 FR-06,US-07,AC-07-02,§10,SQLite Storage,GET /issues/{id}/comments,C,tests/test_comments.py::test_comments_in_creation_order
@@ -39,6 +39,8 @@ FR-06;FR-07,US-07,AC-07-04,§6,API boundary,POST /issues/{id}/comments,C,tests/t
 FR-06;FR-07,US-07,AC-07-05,§6,API boundary,POST /issues/{id}/comments,C,tests/test_comments.py::test_unknown_or_invalid_author_422
 FR-06,US-07,AC-07-06,§9,IssueService,POST /issues/{id}/comments;GET /issues/{id}/comments,C,tests/test_comments.py::test_t12_missing_issue_404
 FR-06,US-07,AC-07-07,§9,IssueService,GET /issues/{id}/comments,C,tests/test_comments.py::test_comments_empty_list
+FR-01;FR-07,US-01,,§5 ЛР3 (межа довіри),IssueService+SQLite Storage,POST /issues,A,tests/test_lr3_team.py::test_sql_like_title_is_stored_as_text
+FR-03;FR-07,US-04,,§8 P-07;P-09,API boundary+IssueService,PATCH /issues/{id},B,tests/test_lr3_team.py::test_patch_same_value_is_success_without_changes; test_patch_body_not_object_422
 FR-08,US-08,,ADR-02,IssueAdvisor (ЛР4),POST /issues/{id}/ai-recommendation,ЛР4,ЛР4 (FR-08 не реалізується в ЛР2)
 NFR-01,,,§3,API boundary,GET /health,каркас,tests/test_health.py::test_health_ok; README (чистий клон)
 NFR-02,,,§3,API boundary,*,—,tests/test_contract.py::test_error_body_format
