@@ -48,3 +48,22 @@ def test_sql_like_title_is_stored_as_text(client, make_issue):
     assert r.status_code == 201
     assert client.get(f"/issues/{r.json()['id']}").json()["title"] == title
     assert [i["id"] for i in client.get("/issues").json()] == [first["id"], r.json()["id"]]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"description": "New text", "assignee_id": 999},
+        {"priority": "low", "description": "d" * 2001},
+    ],
+    ids=["unknown-assignee", "too-long-description"],
+)
+def test_rejected_patch_keeps_all_fields(client, make_issue, body):
+    """Лівшиць Л. С. AC-04-02, AC-06-03, §8 P-06: валідне поле разом із невалідним
+    → 422; повторний GET збігається з початковим станом у всіх полях."""
+    issue = make_issue(priority="medium", description="Old text")
+    client.patch(f"/issues/{issue['id']}", json={"assignee_id": 2})
+    before = client.get(f"/issues/{issue['id']}").json()
+    r = client.patch(f"/issues/{issue['id']}", json=body)
+    assert r.status_code == 422
+    assert client.get(f"/issues/{issue['id']}").json() == before
