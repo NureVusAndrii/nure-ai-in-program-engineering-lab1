@@ -16,3 +16,24 @@ def test_closed_stays_closed_in_list_after_rejected_reopen(client, make_issue):
         assert client.patch(f"/issues/{iid}/status", json={"status": target}).status_code == 409
     assert client.get("/issues", params={"status": "OPEN"}).json() == []
     assert [i["id"] for i in client.get("/issues", params={"status": "CLOSED"}).json()] == [iid]
+
+
+@pytest.mark.parametrize(
+    ("title", "description"),
+    [
+        ('It\'s "quoted"', "O'Brien's laptop; -- not a comment"),
+        ("D'Artagnan", "Ім'я з апострофом: п'ять"),
+    ],
+)
+def test_quotes_preserved_on_create_patch_and_list(client, title, description):
+    """Гарнат А. С. AC-01-01, AC-04-01 (картка M3): апостроф і лапки зберігаються
+    точно в POST, у GET за id, у списку і після PATCH назви."""
+    r = client.post("/issues", json={"title": title, "description": description})
+    assert r.status_code == 201
+    iid = r.json()["id"]
+    got = client.get(f"/issues/{iid}").json()
+    assert (got["title"], got["description"]) == (title, description)
+    assert client.get("/issues").json()[0]["title"] == title
+    r = client.patch(f"/issues/{iid}", json={"title": title + " v2"})
+    assert r.status_code == 200
+    assert client.get(f"/issues/{iid}").json()["title"] == title + " v2"
