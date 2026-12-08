@@ -67,3 +67,24 @@ def test_rejected_patch_keeps_all_fields(client, make_issue, body):
     r = client.patch(f"/issues/{issue['id']}", json=body)
     assert r.status_code == 422
     assert client.get(f"/issues/{issue['id']}").json() == before
+
+
+@pytest.mark.parametrize("raw", ["[]", '"x"', '{"priority": "high"'], ids=["list", "string", "broken"])
+def test_patch_body_not_object_422(client, make_issue, raw):
+    """Куликов О. В. §8 P-09: тіло не є JSON-об'єктом → 422; дані без змін."""
+    issue = make_issue()
+    r = client.patch(
+        f"/issues/{issue['id']}", content=raw, headers={"Content-Type": "application/json"}
+    )
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert client.get(f"/issues/{issue['id']}").json() == issue
+
+
+def test_patch_same_value_is_success_without_changes(client, make_issue):
+    """Куликов О. В. §8 P-07: значення збігається з поточним → 200, дані без змін."""
+    issue = make_issue(priority="medium")
+    r = client.patch(f"/issues/{issue['id']}", json={"priority": "medium"})
+    assert r.status_code == 200
+    assert r.json() == issue
+    assert client.get(f"/issues/{issue['id']}").json() == issue
