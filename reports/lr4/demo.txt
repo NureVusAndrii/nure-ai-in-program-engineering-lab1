@@ -1,0 +1,27 @@
+## 1. TRIAGE_PROVIDER=disabled (за замовчуванням)
+$ curl -X POST /issues -d '{"title": "Навчальна заявка", "description": "Колір рамки кнопки відрізняється від макета. Кнопка та всі інші функції працюють."}'
+{"id":1,"title":"Навчальна заявка","description":"Колір рамки кнопки відрізняється від макета. Кнопка та всі інші функції працюють.","status":"OPEN","priority":"medium","assignee_id":null,"created_at":"2026-12-08T11:42:30.319665Z"}
+$ curl -X POST /issues/1/comments -d '{"author_id": 1, "text": "Перевірено"}'
+{"id":1,"issue_id":1,"author_id":1,"text":"Перевірено","created_at":"2026-12-08T11:42:30.326731Z"}
+$ curl -X POST /issues/1/triage
+{"issue_id":1,"suggestion":{"category":"frontend","priority":"low","summary":"Колір рамки кнопки відрізняється від макета. Кнопка та всі інші функції працюють."},"source":"rule_based","fallback_used":true,"error_code":"disabled","needs_review":true,"retrieved_card_ids":[],"latency_ms":0}
+$ curl -X POST /issues/999/triage
+{"error":{"code":"ISSUE_NOT_FOUND","message":"Issue 999 not found","details":[]}}
+
+## 2. TRIAGE_PROVIDER=mock, basic: коректний JSON, потім "{", потім тайм-аут
+$ curl -X POST /issues/1/triage
+{"issue_id":1,"suggestion":{"category":"frontend","priority":"low","summary":"Колір рамки відрізняється від макета, кнопка працює."},"source":"mock","fallback_used":false,"error_code":null,"needs_review":true,"retrieved_card_ids":["C-FRONTEND"],"latency_ms":2}
+$ curl -X POST /issues/1/triage
+{"issue_id":1,"suggestion":{"category":"frontend","priority":"low","summary":"Колір рамки кнопки відрізняється від макета. Кнопка та всі інші функції працюють."},"source":"rule_based","fallback_used":true,"error_code":"invalid_output","needs_review":true,"retrieved_card_ids":["C-FRONTEND"],"latency_ms":0}
+$ curl -X POST /issues/1/triage
+{"issue_id":1,"suggestion":{"category":"frontend","priority":"low","summary":"Колір рамки кнопки відрізняється від макета. Кнопка та всі інші функції працюють."},"source":"rule_based","fallback_used":true,"error_code":"timeout","needs_review":true,"retrieved_card_ids":["C-FRONTEND"],"latency_ms":0}
+$ curl -X GET /issues/1
+{"id":1,"title":"Навчальна заявка","description":"Колір рамки кнопки відрізняється від макета. Кнопка та всі інші функції працюють.","status":"OPEN","priority":"medium","assignee_id":null,"created_at":"2026-12-08T11:42:30.319665Z"}
+$ curl -X GET /issues/1/comments
+[{"id":1,"issue_id":1,"author_id":1,"text":"Перевірено","created_at":"2026-12-08T11:42:30.326731Z"}]
+
+## 3. TRIAGE_PROVIDER=mock, TRIAGE_MODE=agent: lookup_card -> finish (TRI-13)
+$ curl -X POST /issues -d '{"title": "Навчальна заявка", "description": "Після входу користувач бачить чужі приватні заявки. Порушення розмежування доступу підтверджено."}'
+{"id":2,"title":"Навчальна заявка","description":"Після входу користувач бачить чужі приватні заявки. Порушення розмежування доступу підтверджено.","status":"OPEN","priority":"medium","assignee_id":null,"created_at":"2026-12-08T11:42:31.427046Z"}
+$ curl -X POST /issues/2/triage
+{"issue_id":2,"suggestion":{"category":"account","priority":"high","summary":"Користувач бачить чужі приватні заявки."},"source":"mock","fallback_used":false,"error_code":null,"needs_review":true,"retrieved_card_ids":["C-ACCOUNT"],"latency_ms":1}
