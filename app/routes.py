@@ -13,6 +13,7 @@ from app.schemas import (
     StatusUpdate,
 )
 from app.services import IssueService
+from app.triage import TriageResponse
 
 router = APIRouter()
 
@@ -68,3 +69,12 @@ def add_comment(issue_id: IssueId, body: CommentCreate, request: Request):
 @router.get("/issues/{id}/comments")
 def list_comments(issue_id: IssueId, request: Request):
     return _svc(request).list_comments(issue_id)
+
+
+@router.post("/issues/{id}/triage", response_model=TriageResponse)
+def triage_issue(issue_id: IssueId, request: Request):
+    """FR-08: порада для наявної заявки; 404 — до будь-якого виклику провайдера."""
+    issue = _svc(request).get_issue(issue_id)
+    run = request.app.state.triage.triage_text(issue["id"], issue["title"], issue["description"])
+    request.app.state.last_triage_run = run  # журнал перебігу для тестів і демонстрації
+    return run.response
