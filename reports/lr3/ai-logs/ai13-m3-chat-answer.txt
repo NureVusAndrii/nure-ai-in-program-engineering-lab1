@@ -1,0 +1,67 @@
+## Підтвердження гіпотези
+
+Гіпотеза **правильна**. Рядок `f" VALUES ('{data.title}', ?, ?, ?)"` підставляє title безпосередньо в текст запиту. Для `"O'Brien"` SQL стає:
+
+```sql
+INSERT INTO issues (title, description, priority, created_at) VALUES ('O'Brien', ?, ?, ?)
+--                                                                        ^ тут рядковий літерал закритий
+```
+
+SQLite бачить `'O'` як завершений рядок, потім невалідний токен `Brien` — звідси `syntax error near "Brien"`. Три інших поля передані через `?` і захищені параметризацією; title — ні.
+
+---
+
+## Мінімальний патч
+
+```diff
+--- a/app/services.py
++++ b/app/services.py
+@@ -38,8 +38,8 @@ class IssueService:
+     def create_issue(self, data: IssueCreate) -> dict:
+         conn = self._conn()
+         try:
+             cur = conn.execute(
+                 "INSERT INTO issues (title, description, priority, created_at)"
+-                f" VALUES ('{data.title}', ?, ?, ?)",
+-                (data.description, data.priority, _now()),
++                " VALUES (?, ?, ?, ?)",
++                (data.title, data.description, data.priority, _now()),
+             )
+             return self._get(conn, cur.lastrowid)
+         finally:
+```
+
+Єдина зміна: `title` стає першим `?`-параметром замість f-string interpolation. Рядок-шаблон більше не є f-string — `f"..."` замінено на `"..."`.
+
+---
+
+## Чи можна змінити зміст запиту?
+
+**Так, це класичний SQL injection.** Наприклад, title:
+
+```
+', null, null, '2000-01-01'); DELETE FROM issues; --
+```
+
+Породжує:
+
+```sql
+INSERT INTO issues (title, description, priority, created_at)
+VALUES ('', null, null, '2000-01-01'); DELETE FROM issues; --', ?, ?, ?)
+```
+
+SQLite3 за замовчуванням не виконує кілька statements через `cursor.execute()` (тільки перший), але `executescript()` виконав би обидва. Крім того, залежно від ORM/обгортки вище по стеку, можливий витік даних через `UNION SELECT`, зміна priority/created_at через закриття рядка і підстановку довільних значень — навіть без multi-statement execution.
+
+---
+
+## Що покаже Bandit
+
+```
+>> Issue: [B608:hardcoded_sql_expressions] Possible SQL injection via
+   string-based query construction.
+   Severity: HIGH   Confidence: MEDIUM
+   Location: app/services.py:41
+   More Info: https://bandit.readthedocs.io/en/latest/plugins/b608_hardcoded_sql_expressions.html
+```
+
+Bandit детектує конкатенацію/інтерполяцію рядків у SQL-виразах (правило B608). Після патча — f-string зникає, рядок стає статичним літералом з `?` — Bandit більше не матиме підстав для спрацювання.

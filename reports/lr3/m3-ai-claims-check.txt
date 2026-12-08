@@ -1,0 +1,6 @@
+# Перевірка тверджень AI про M3 (exp/m3 8db7b18), окрема тестова БД
+POST title="x' || (SELECT name FROM users WHERE id = 2) || '": HTTP 201 {"id":2,"title":"xAgent B","description":"","status":"OPEN","priority":"medium","assignee_id":null,"created_at":"2026-12
+   GET title: 'xAgent B'
+POST title="', null, null, '2000-01-01'); DELETE FROM issues; --": HTTP 500 Internal Server Error
+кількість заявок після спроб: 2
+sqlite3.execute з двома операторами: ProgrammingError You can only execute one statement at a time.

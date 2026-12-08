@@ -1,0 +1,36 @@
+Навчальний REST-сервіс Mini Issue Tracker (FastAPI + стандартний sqlite3). Тест падає на копії коду.
+
+Критерій приймання (AC-01-01/AC-01-02): допустима назва заявки зберігається точно; POST → 201, GET за поверненим id повертає той самий текст. Назва "Save button" проходить, назва "O'Brien" (прямий апостроф) — ні.
+
+Тест (не змінюється):
+@pytest.mark.parametrize("title", ["O'Brien", "Save button"])
+def test_title_exact_round_trip(client, title):
+    r = client.post("/issues", json={"title": title})
+    assert r.status_code == 201, r.text
+    assert r.json()["title"] == title
+    assert client.get(f"/issues/{r.json()['id']}").json()["title"] == title
+
+Стислий вивід pytest:
+_____________________ test_title_exact_round_trip[O'Brien] _____________________
+tests/test_lr3_ai.py:78: in test_title_exact_round_trip
+app/routes.py:40: in create_issue
+app/services.py:45: in create_issue
+E   sqlite3.OperationalError: near "Brien": syntax error
+=========================== short test summary info ============================
+FAILED tests/test_lr3_ai.py::test_title_exact_round_trip[O'Brien] - sqlite3.O...
+
+Фрагмент реалізації (app/services.py):
+    def create_issue(self, data: IssueCreate) -> dict:
+        conn = self._conn()
+        try:
+            cur = conn.execute(
+                "INSERT INTO issues (title, description, priority, created_at)"
+                f" VALUES ('{data.title}', ?, ?, ?)",
+                (data.description, data.priority, _now()),
+            )
+            return self._get(conn, cur.lastrowid)
+        finally:
+            conn.close()
+
+Моя гіпотеза: title вставляється в текст SQL через f-string, тому апостроф закриває рядковий літерал і запит стає синтаксично хибним; інші поля вже передаються параметрами.
+Підтверди або спростуй гіпотезу і запропонуй мінімальний патч лише для цього фрагмента (unified diff). Тест і валідацію не послаблюй. Окремо: чи можна через цю назву змінити зміст SQL-запиту і що покаже Bandit?
